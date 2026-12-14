@@ -1,30 +1,38 @@
 Installation
 ============
 
-You can install the development version of **midlearn** from GitHub with:
-
-   .. code:: console
-
-      pip install git+https://github.com/ryo-asashi/midlearn.git
-
-or from PyPI:
+You can install **midlearn** from PyPI:
 
    .. code:: console
 
       pip install midlearn
 
+To include optional **plotnine** and **shap** integrations:
+
+   .. code:: console
+
+      pip install "midlearn[all]"
+
+Or install the development version from GitHub:
+
+   .. code:: console
+
+      pip install git+https://github.com/ryo-asashi/midlearn.git
+
 Requirements
 ------------
 
-This Python library is a **rpy2**-based wrapper and requires a working R installation on your system, as well as the **midr** package.
+**midlearn** 0.2.0+ is a pure-Python package and does **not** require R or **rpy2**.
 
-You can install the R package from CRAN by running the following command in your R console:
+Core dependencies:
 
-   .. code:: r
+- ``numpy >= 1.24``
+- ``scipy >= 1.10``
+- ``pandas >= 2.0``
+- ``scikit-learn >= 1.3``
+- ``matplotlib >= 3.7``
 
-      install.packages('midr')
+Optional dependencies:
 
-   .. warning::
-
-      **R Installation:** Before installing the Python package, ensure that R is properly installed on your system. 
-      On some operating systems (particularly Windows), you may need to set the ``R_HOME`` environment variable manually for **rpy2** to find your R installation.
+- ``plotnine >= 0.13`` and ``mizani >= 0.11`` (for ``.plotnine()`` ggplot-style layers)
+- ``shap >= 0.44`` (for ``MIDShapley`` and ``plot_shapley()``)

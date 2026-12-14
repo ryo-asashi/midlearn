@@ -1,5 +1,3 @@
-# pyproject.toml
-
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
@@ -10,7 +8,7 @@ version = "0.2.0"
 authors = [
   { name="Ryoichi Asashiba", email="ryoichi.asashiba@gmail.com" },
 ]
-description = "Python-native Maximum Interpretation Decomposition (MID) for interpretable machine learning"
+description = "Python-native Maximum Interpretation Decomposition (MID) for interpretable machine learning."
 readme = "README.md"
 requires-python = ">=3.10"
 classifiers = [
@@ -22,26 +20,19 @@ dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
     "pandas>=2.0",
-    "scikit-learn>=1.3"
+    "scikit-learn>=1.3",
+    "matplotlib>=3.7",
 ]
 
 [project.optional-dependencies]
-plot = [
-    "plotnine>=0.13",
-    "mizani>=0.11",
-    "matplotlib>=3.7"
-]
-shap = [
-    "shap>=0.44"
-]
-all = [
-    "plotnine>=0.13",
-    "mizani>=0.11",
-    "matplotlib>=3.7",
-    "shap>=0.44"
-]
+plotnine = ["plotnine>=0.13", "mizani>=0.11"]
+shap = ["shap>=0.44"]
+all = ["plotnine>=0.13", "mizani>=0.11", "shap>=0.44"]
 
 [project.urls]
 Documentation = "https://ryo-asashi.github.io/midlearn/"
 Repository = "https://github.com/ryo-asashi/midlearn/"
 Issues = "https://github.com/ryo-asashi/midlearn/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]

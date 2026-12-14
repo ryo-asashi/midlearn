@@ -13,7 +13,7 @@
 Welcome to midlearn documentation!
 =======================================
 
-**midlearn** is a Python wrapper for the **midr** R package to explain black-box models, with a **scikit-learn** compatible API.
+**midlearn** is a Python-native library for **Maximum Interpretation Decomposition (MID)** to explain black-box models, with a **scikit-learn** compatible API and zero R dependencies.
 
 .. toctree::
    :maxdepth: 1

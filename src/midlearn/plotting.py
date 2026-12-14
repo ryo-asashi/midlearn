@@ -10,12 +10,17 @@ if TYPE_CHECKING:
         MIDImportance,
         MIDBreakdown,
         MIDConditional,
+        MIDSensitivity,
+        MIDList,
     )
 
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.colors import TwoSlopeNorm
 
-from . import plotting_theme as pt
+from . import colortheme as ct
+from .options import get_option
 from . import utils
 
 try:
@@ -28,9 +33,491 @@ except ImportError:  # pragma: no cover
 def _require_plotnine():
     if not _HAS_PLOTNINE:
         raise ImportError(
-            "The 'plotnine' library is required for plotting; install with `pip install plotnine`."
+            "The 'plotnine' library is required for .plotnine(); install with `pip install plotnine`."
         )
 
+
+def _get_ax(ax=None, is_3d: bool = False):
+    if ax is not None:
+        return ax
+    if is_3d:
+        fig = plt.figure(figsize=(7, 5))
+        return fig.add_subplot(111, projection="3d")
+    _, ax = plt.subplots(figsize=(6.5, 4.2))
+    return ax
+
+
+def _resolve_theme(theme: str | ct.colortheme | None, kind: str = "diverging") -> ct.colortheme:
+    if theme is None:
+        key = {"diverging": "theme_diverging", "sequential": "theme_sequential", "qualitative": "theme_qualitative"}[kind]
+        return ct.colortheme(get_option(key))
+    return ct.colortheme(theme)
+
+
+# =====================================================================
+# Matplotlib-native plotting functions (default .plot())
+# =====================================================================
+
+def plot_effect(
+    estimator: MIDRegressor | MIDExplainer,
+    term: str,
+    style: Literal["effect", "data", "surface"] = "effect",
+    theme: str | ct.colortheme | None = None,
+    intercept: bool = False,
+    main_effects: bool = False,
+    data: pd.DataFrame | None = None,
+    jitter: float | list[float] = 0.2,
+    resolution: int | tuple[int, int] = 60,
+    lumped: bool = True,
+    target: int | None = None,
+    ax=None,
+    **kwargs,
+):
+    """Plot a main effect or 2-way interaction using Matplotlib."""
+    style = utils.match_arg(style, ["effect", "data", "surface"])
+    tags = term.split(":")
+    lumped = lumped and not main_effects
+    t_idx = 0 if target is None else target
+    b_val = float(estimator.intercept_) if estimator.n_outputs_ == 1 else float(estimator.intercept_[t_idx])
+
+    if len(tags) == 1:
+        enc = estimator._encoder(tag=term, order=1)
+        ety = enc.type
+        if style == "data":
+            if data is None:
+                raise ValueError("The 'data' argument is required when style='data'.")
+            df_d = data.copy()
+            vals = estimator._predict_internal(df_d, output_type="link", terms=[term], target=t_idx)
+            if not intercept:
+                vals = vals - b_val
+            ax = _get_ax(ax)
+            x_raw = enc.transform(df_d[term], lumped=lumped) if ety == "factor" else df_d[term].to_numpy(dtype=float)
+            if ety == "factor":
+                cats = list(x_raw.categories)
+                codes = x_raw.codes.astype(float)
+                jit = jitter[0] if isinstance(jitter, list) else jitter
+                codes_j = codes + np.random.default_rng(0).uniform(-jit, jit, size=len(codes))
+                ax.scatter(codes_j, vals, alpha=kwargs.pop("alpha", 0.65), **kwargs)
+                ax.set_xticks(range(len(cats)))
+                ax.set_xticklabels(cats)
+            else:
+                ax.scatter(x_raw, vals, alpha=kwargs.pop("alpha", 0.65), **kwargs)
+            ax.set_xlabel(term)
+            ax.set_ylabel("mid")
+            ax.set_title(term)
+            return ax
+
+        if ety != "factor" or lumped:
+            df = estimator.main_effects(term, target=t_idx).copy()
+            y_col = "mid" if "mid" in df.columns else f"mid_{t_idx}"
+        else:
+            lvs = enc.olvs
+            df = pd.DataFrame({term: pd.Categorical(lvs, categories=lvs)})
+            df["mid"] = estimator.effect(term=term, x=df, target=t_idx)
+            y_col = "mid"
+        if intercept:
+            df[y_col] = df[y_col] + b_val
+
+        ax = _get_ax(ax)
+        if ety == "linear":
+            ax.plot(df[term].to_numpy(), df[y_col].to_numpy(), **kwargs)
+        elif ety == "constant":
+            xval = df[[f"{term}_min", f"{term}_max"]].to_numpy().ravel("C")
+            yval = np.repeat(df[y_col].to_numpy(), 2)
+            ax.plot(xval, yval, **kwargs)
+        else:
+            x_labels = df[term].astype(str).tolist()
+            ax.bar(x_labels, df[y_col].to_numpy(), **kwargs)
+        ax.axhline(b_val if intercept else 0.0, color="#808080", linestyle="--", linewidth=0.8)
+        ax.set_xlabel(term)
+        ax.set_ylabel("mid")
+        ax.set_title(term)
+        return ax
+
+    # 2-way interaction
+    xtag, ytag = tags[0], tags[1]
+    xenc = estimator._encoder(tag=xtag, order=2)
+    yenc = estimator._encoder(tag=ytag, order=2)
+    xety, yety = xenc.type, yenc.type
+
+    if style == "data":
+        if data is None:
+            raise ValueError("The 'data' argument is required when style='data'.")
+        df_d = data.copy()
+        terms_sel = [term, xtag, ytag] if main_effects else [term]
+        vals = estimator._predict_internal(df_d, output_type="link", terms=terms_sel, target=t_idx)
+        if not intercept:
+            vals = vals - b_val
+        ax = _get_ax(ax)
+        th = _resolve_theme(theme, "diverging")
+        vmax = float(np.max(np.abs(vals))) or 1.0
+        norm = TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax) if not intercept else None
+        xv = xenc.transform(df_d[xtag], lumped=lumped).codes if xety == "factor" else df_d[xtag].to_numpy(dtype=float)
+        yv = yenc.transform(df_d[ytag], lumped=lumped).codes if yety == "factor" else df_d[ytag].to_numpy(dtype=float)
+        sc = ax.scatter(xv, yv, c=vals, cmap=th.to_cmap(), norm=norm, **kwargs)
+        plt.colorbar(sc, ax=ax, label="mid")
+        ax.set_xlabel(xtag)
+        ax.set_ylabel(ytag)
+        ax.set_title(term)
+        return ax
+
+    xres, yres = (resolution, resolution) if isinstance(resolution, int) else resolution
+    if xety == "factor":
+        xval = np.arange(len(xenc.lvs))
+        x_labels = xenc.lvs
+        x_eval = pd.Categorical(xenc.lvs, categories=xenc.lvs)
+    else:
+        xval = np.linspace(float(xenc.frame[f"{xtag}_min"].min()), float(xenc.frame[f"{xtag}_max"].max()), xres)
+        x_labels = None
+        x_eval = xval
+    if yety == "factor":
+        yval = np.arange(len(yenc.lvs))
+        y_labels = yenc.lvs
+        y_eval = pd.Categorical(yenc.lvs, categories=yenc.lvs)
+    else:
+        yval = np.linspace(float(yenc.frame[f"{ytag}_min"].min()), float(yenc.frame[f"{ytag}_max"].max()), yres)
+        y_labels = None
+        y_eval = yval
+
+    grid_df = pd.DataFrame({
+        xtag: np.repeat(x_eval, len(yval)),
+        ytag: np.tile(y_eval, len(xval)),
+    })
+    z = estimator.effect(term=term, x=grid_df, target=t_idx)
+    if main_effects:
+        z = z + estimator.effect(term=xtag, x=grid_df, target=t_idx) + estimator.effect(term=ytag, x=grid_df, target=t_idx)
+    if intercept:
+        z = z + b_val
+
+    Z = z.reshape(len(xval), len(yval)).T
+    X_mesh, Y_mesh = np.meshgrid(xval, yval)
+    th = _resolve_theme(theme, "diverging")
+    vmax = float(np.max(np.abs(Z))) or 1.0
+    norm = TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax) if not intercept else None
+
+    if style == "surface":
+        ax = _get_ax(ax, is_3d=True)
+        surf = ax.plot_surface(X_mesh, Y_mesh, Z, cmap=th.to_cmap(), norm=norm, edgecolor="none", **kwargs)
+        plt.colorbar(surf, ax=ax, shrink=0.65, pad=0.1, label="mid")
+        ax.set_xlabel(xtag)
+        ax.set_ylabel(ytag)
+        ax.set_zlabel("mid")
+        if x_labels is not None:
+            ax.set_xticks(xval)
+            ax.set_xticklabels(x_labels)
+        if y_labels is not None:
+            ax.set_yticks(yval)
+            ax.set_yticklabels(y_labels)
+        ax.set_title(term)
+        return ax
+
+    ax = _get_ax(ax)
+    pcm = ax.pcolormesh(X_mesh, Y_mesh, Z, cmap=th.to_cmap(), norm=norm, shading="auto", **kwargs)
+    plt.colorbar(pcm, ax=ax, label="mid")
+    if x_labels is not None:
+        ax.set_xticks(xval)
+        ax.set_xticklabels(x_labels)
+    if y_labels is not None:
+        ax.set_yticks(yval)
+        ax.set_yticklabels(y_labels)
+    ax.set_xlabel(xtag)
+    ax.set_ylabel(ytag)
+    ax.set_title(term)
+    return ax
+
+
+def persp(
+    estimator: MIDRegressor | MIDExplainer,
+    term: str,
+    theme: str | ct.colortheme | None = None,
+    intercept: bool = False,
+    main_effects: bool = False,
+    resolution: int | tuple[int, int] = 40,
+    target: int | None = None,
+    ax=None,
+    **kwargs,
+):
+    """3D perspective surface plot for 2-way MID interactions (midr::persp.mid equivalent)."""
+    return plot_effect(
+        estimator=estimator,
+        term=term,
+        style="surface",
+        theme=theme,
+        intercept=intercept,
+        main_effects=main_effects,
+        resolution=resolution,
+        target=target,
+        ax=ax,
+        **kwargs,
+    )
+
+
+def plot_importance(
+    importance: MIDImportance,
+    style: Literal["barplot", "heatmap", "boxplot"] = "barplot",
+    theme: str | ct.colortheme | None = None,
+    terms: list[str] | None = None,
+    max_nterms: int | None = 30,
+    ax=None,
+    **kwargs,
+):
+    style = utils.match_arg(style, ["barplot", "heatmap", "boxplot"])
+    imp_df = importance.importance.copy()
+    if terms is not None:
+        imp_df = imp_df[imp_df["term"].isin(terms)]
+    if style != "heatmap" and max_nterms is not None:
+        imp_df = imp_df.head(max_nterms)
+
+    ax = _get_ax(ax)
+    if style == "barplot":
+        df_plot = imp_df.iloc[::-1]
+        th = _resolve_theme(theme, "sequential")
+        cols = th.palette(len(df_plot)) if theme is not None else "#2B5C8F"
+        ax.barh(df_plot["term"], df_plot["importance"], color=cols, **kwargs)
+        ax.set_xlabel(f"importance ({importance.measure})")
+        ax.set_title("MID Importance")
+    elif style == "heatmap":
+        split_t = imp_df["term"].str.split(":", expand=True)
+        if split_t.shape[1] == 1:
+            split_t[1] = split_t[0]
+        else:
+            split_t[1] = split_t[1].fillna(split_t[0])
+        vars_u = list(dict.fromkeys(list(split_t[0]) + list(split_t[1])))
+        mat = np.zeros((len(vars_u), len(vars_u)), dtype=float)
+        idx_map = {v: i for i, v in enumerate(vars_u)}
+        for (_, row), a, b in zip(imp_df.iterrows(), split_t[0], split_t[1]):
+            i, j = idx_map[a], idx_map[b]
+            mat[i, j] = mat[j, i] = float(row["importance"])
+        th = _resolve_theme(theme if theme is not None else "grayscale", "sequential")
+        im = ax.imshow(mat, cmap=th.to_cmap(), aspect="auto", **kwargs)
+        plt.colorbar(im, ax=ax, label="importance")
+        ax.set_xticks(range(len(vars_u)))
+        ax.set_xticklabels(vars_u, rotation=45, ha="right")
+        ax.set_yticks(range(len(vars_u)))
+        ax.set_yticklabels(vars_u)
+        ax.set_title("MID Importance Matrix")
+    elif style == "boxplot":
+        sel = imp_df["term"].tolist()[::-1]
+        data_boxes = [importance.predictions[t].to_numpy() for t in sel]
+        ax.boxplot(data_boxes, vert=False, labels=sel, **kwargs)
+        ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+        ax.set_xlabel("mid")
+        ax.set_title("MID Effect Distribution")
+    return ax
+
+
+def plot_breakdown(
+    breakdown: MIDBreakdown,
+    style: Literal["waterfall", "barplot"] = "waterfall",
+    theme: str | ct.colortheme | None = None,
+    terms: list[str] | None = None,
+    max_nterms: int | None = 15,
+    others: str = "others",
+    ax=None,
+    **kwargs,
+):
+    style = utils.match_arg(style, ["waterfall", "barplot"])
+    brk_df = breakdown.breakdown.copy()
+    others_val = 0.0
+    use_others = False
+    if terms is not None:
+        in_t = brk_df["term"].isin(terms)
+        others_val += float(brk_df[~in_t]["mid"].sum())
+        if not brk_df[~in_t].empty:
+            use_others = True
+        brk_df = brk_df[in_t].copy()
+    if max_nterms is not None and len(brk_df) > max_nterms:
+        others_val += float(brk_df.iloc[max_nterms - 1 :]["mid"].sum())
+        brk_df = brk_df.head(max_nterms - 1).copy()
+        use_others = True
+    if use_others:
+        brk_df = pd.concat([brk_df, pd.DataFrame({"term": [others], "mid": [others_val]})], ignore_index=True)
+
+    df_plot = brk_df.iloc[::-1].reset_index(drop=True)
+    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+    pos_col, neg_col = th.palette(2)
+    colors = [pos_col if v >= 0 else neg_col for v in df_plot["mid"]]
+
+    ax = _get_ax(ax)
+    if style == "waterfall":
+        intercept = breakdown.intercept
+        cs = np.cumsum(np.r_[intercept, df_plot["mid"].to_numpy()])
+        starts = cs[:-1]
+        widths = df_plot["mid"].to_numpy()
+        y_pos = np.arange(len(df_plot))
+        ax.axvline(intercept, color="#666666", linestyle="--", linewidth=0.9)
+        ax.barh(y_pos, widths, left=starts, color=colors, height=0.65, **kwargs)
+        ax.set_yticks(y_pos)
+        ax.set_yticklabels(df_plot["term"])
+        ax.set_xlabel("yhat (link)")
+        ax.set_title(f"Breakdown (pred={breakdown.prediction:.4g})")
+    else:
+        ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+        ax.barh(df_plot["term"], df_plot["mid"], color=colors, **kwargs)
+        ax.set_xlabel("mid")
+        ax.set_title("MID Breakdown")
+    return ax
+
+
+def plot_conditional(
+    conditional: MIDConditional,
+    style: Literal["ice", "centered"] = "ice",
+    theme: str | ct.colortheme | None = None,
+    term: str | None = None,
+    reference: int = 0,
+    points: bool = True,
+    sample: list[Any] | None = None,
+    ax=None,
+    **kwargs,
+):
+    style = utils.match_arg(style, ["ice", "centered"])
+    variable = conditional.variable
+    obs_df = conditional.observed.copy()
+    con_df = conditional.conditional.copy()
+    values = conditional.values
+    yvar = "yhat"
+
+    if term is not None:
+        if conditional.conditional_effects is None:
+            raise ValueError("Term effects are not stored in the object.")
+        yvar = f"mid({term})"
+        obs_df[yvar] = conditional.observed_effects[term]
+        con_df[yvar] = conditional.conditional_effects[term]
+
+    if style == "centered":
+        ref_idx = min(len(values) - 1, max(0, reference if reference >= 0 else len(values) + reference))
+        ref = values[ref_idx]
+        ref_df = con_df.loc[con_df[variable] == ref, [".id", yvar]].rename(columns={yvar: "yref"})
+        obs_df = pd.merge(obs_df, ref_df, on=".id")
+        con_df = pd.merge(con_df, ref_df, on=".id")
+        obs_df[yvar] = obs_df[yvar] - obs_df["yref"]
+        con_df[yvar] = con_df[yvar] - con_df["yref"]
+
+    if sample is not None:
+        obs_df = obs_df[obs_df[".id"].isin(sample)]
+        con_df = con_df[con_df[".id"].isin(sample)]
+
+    ax = _get_ax(ax)
+    alpha = kwargs.pop("alpha", 0.35)
+    color = kwargs.pop("color", "#2B5C8F")
+    for _, grp in con_df.groupby(".id", sort=False):
+        ax.plot(grp[variable], grp[yvar], color=color, alpha=alpha, linewidth=1.0, **kwargs)
+    # PD average curve
+    pd_curve = con_df.groupby(variable, as_index=False)[yvar].mean()
+    ax.plot(pd_curve[variable], pd_curve[yvar], color="#D64550", linewidth=2.2, label="mean (PDP)")
+    if points:
+        ax.scatter(obs_df[variable], obs_df[yvar], color="#1A1A1A", s=12, alpha=0.55)
+    ax.set_xlabel(variable)
+    ax.set_ylabel(yvar)
+    ax.set_title(f"Conditional Expectation: {variable}")
+    ax.legend(frameon=False)
+    return ax
+
+
+def plot_sensitivity(
+    sensitivity: MIDSensitivity,
+    theme: str | ct.colortheme | None = None,
+    max_nterms: int | None = 20,
+    ax=None,
+    **kwargs,
+):
+    """Plot HOFD sensitivity indices (SU structural + SC correlative)."""
+    df = sensitivity.sensitivity.copy()
+    if max_nterms is not None:
+        df = df.head(max_nterms)
+    df_plot = df.iloc[::-1].reset_index(drop=True)
+
+    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+    c_su, c_sc = th.palette(2)
+    ax = _get_ax(ax)
+    y_pos = np.arange(len(df_plot))
+    ax.barh(y_pos, df_plot["SU"], color=c_su, label="SU (structural)", **kwargs)
+    ax.barh(y_pos, df_plot["SC"], left=df_plot["SU"], color=c_sc, label="SC (correlative)", **kwargs)
+    ax.axvline(0.0, color="#808080", linewidth=0.8)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(df_plot["term"])
+    ax.set_xlabel("Sensitivity Index (S = SU + SC)")
+    ax.set_title("HOFD Sensitivity Indices")
+    ax.legend(frameon=False)
+    return ax
+
+
+def plot_midlist(
+    midlist: MIDList,
+    term: str | None = None,
+    theme: str | ct.colortheme | None = None,
+    ax=None,
+    **kwargs,
+):
+    """Compare a MIDList of models or post-hoc objects using Matplotlib."""
+    from .api import MIDRegressor, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
+    if len(midlist) == 0:
+        raise ValueError("MIDList is empty.")
+    first = midlist[0]
+    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+    cols = th.palette(len(midlist))
+
+    if isinstance(first, MIDRegressor):
+        if term is None:
+            term = first.terms()[0]
+        if ":" in term:
+            fig, axes = plt.subplots(1, len(midlist), figsize=(5.2 * len(midlist), 4.0), squeeze=False)
+            for idx, (lbl, model) in enumerate(zip(midlist.labels, midlist.items)):
+                plot_effect(model, term=term, ax=axes[0, idx], **kwargs)
+                axes[0, idx].set_title(f"{lbl}: {term}")
+            return axes
+        ax = _get_ax(ax)
+        for lbl, model, c in zip(midlist.labels, midlist.items, cols):
+            df = model.main_effects(term)
+            ax.plot(df[term], df["mid"], label=lbl, color=c, **kwargs)
+        ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+        ax.set_xlabel(term)
+        ax.set_ylabel("mid")
+        ax.set_title(f"Model Comparison: {term}")
+        ax.legend(frameon=False)
+        return ax
+
+    if isinstance(first, (MIDImportance, MIDSensitivity)):
+        val_col = "importance" if isinstance(first, MIDImportance) else "S"
+        dfs = []
+        for lbl, obj in zip(midlist.labels, midlist.items):
+            src = obj.importance if isinstance(obj, MIDImportance) else obj.sensitivity
+            sub = src[["term", val_col]].rename(columns={val_col: lbl})
+            dfs.append(sub.set_index("term"))
+        merged = pd.concat(dfs, axis=1).fillna(0.0)
+        ax = _get_ax(ax)
+        merged.iloc[::-1].plot(kind="barh", ax=ax, color=cols, **kwargs)
+        ax.set_xlabel(val_col)
+        ax.set_title("Comparison Across Collection")
+        return ax
+
+    if isinstance(first, MIDBreakdown):
+        dfs = [obj.breakdown.set_index("term")[["mid"]].rename(columns={"mid": lbl}) for lbl, obj in zip(midlist.labels, midlist.items)]
+        merged = pd.concat(dfs, axis=1).fillna(0.0)
+        ax = _get_ax(ax)
+        merged.iloc[::-1].plot(kind="barh", ax=ax, color=cols, **kwargs)
+        ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+        ax.set_xlabel("mid")
+        ax.set_title("Breakdown Comparison")
+        return ax
+
+    if isinstance(first, MIDConditional):
+        ax = _get_ax(ax)
+        for lbl, obj, c in zip(midlist.labels, midlist.items, cols):
+            pd_curve = obj.conditional.groupby(obj.variable, as_index=False)["yhat"].mean()
+            ax.plot(pd_curve[obj.variable], pd_curve["yhat"], label=lbl, color=c, linewidth=2.0, **kwargs)
+        ax.set_xlabel(first.variable)
+        ax.set_ylabel("mean yhat")
+        ax.set_title(f"Conditional Comparison: {first.variable}")
+        ax.legend(frameon=False)
+        return ax
+
+    raise TypeError(f"Unsupported item type '{type(first).__name__}' in MIDList.")
+
+
+# =====================================================================
+# Optional plotnine functions (.plotnine())
+# =====================================================================
 
 def _safe_geom(geom_class, mapping=None, data=None, extra_args=None, **kwargs):
     valid_args = set()
@@ -44,31 +531,11 @@ def _safe_geom(geom_class, mapping=None, data=None, extra_args=None, **kwargs):
     return geom_class(mapping=mapping, data=data, **safe_kwargs)
 
 
-def _geom_line(*args, **kwargs): return _safe_geom(p9.geom_line, *args, **kwargs)
-def _geom_point(*args, **kwargs): return _safe_geom(p9.geom_point, *args, **kwargs)
-def _geom_col(*args, **kwargs): return _safe_geom(p9.geom_col, *args, **kwargs)
-def _geom_rect(*args, **kwargs): return _safe_geom(p9.geom_rect, *args, **kwargs)
-def _geom_linerange(*args, **kwargs): return _safe_geom(p9.geom_linerange, *args, **kwargs)
-def _geom_vline(*args, **kwargs): return _safe_geom(p9.geom_vline, *args, **kwargs)
-def _geom_hline(*args, **kwargs): return _safe_geom(p9.geom_hline, *args, **kwargs)
-def _geom_path(*args, **kwargs): return _safe_geom(p9.geom_path, *args, **kwargs)
-def _geom_raster(*args, **kwargs): return _safe_geom(p9.geom_raster, *args, **kwargs)
-def _geom_tile(*args, **kwargs): return _safe_geom(p9.geom_tile, *args, **kwargs)
-def _geom_sina(*args, **kwargs):
-    return _safe_geom(p9.geom_sina, *args, extra_args=["scale", "method", "maxwidth", "bw", "adjust", "kernel", "trim"], **kwargs)
-def _geom_violin(*args, **kwargs):
-    return _safe_geom(p9.geom_violin, *args, extra_args=["scale", "draw_quantiles", "trim", "bw", "adjust", "kernel"], **kwargs)
-def _geom_boxplot(*args, **kwargs):
-    return _safe_geom(p9.geom_boxplot, *args, extra_args=["notch", "notchwidth", "varwidth", "outlier_alpha", "outlier_color", "outlier_shape", "outlier_size", "outlier_stroke"], **kwargs)
-def _geom_jitter(*args, **kwargs):
-    return _safe_geom(p9.geom_jitter, *args, extra_args=["width", "height", "random_state"], **kwargs)
-
-
-def plot_effect(
+def plotnine_effect(
     estimator: MIDRegressor | MIDExplainer,
     term: str,
     style: Literal["effect", "data"] = "effect",
-    theme: str | pt.color_theme | None = None,
+    theme: str | ct.colortheme | None = None,
     intercept: bool = False,
     main_effects: bool = False,
     data: pd.DataFrame | None = None,
@@ -87,353 +554,139 @@ def plot_effect(
         if data is None:
             raise ValueError("The 'data' argument is required when style='data'.")
         data = data.copy()
-        terms = [term]
-        if main_effects and len(tags) == 2:
-            terms.extend(tags)
-        data["mid"] = estimator._predict_internal(X=data, output_type="link", terms=terms)
+        terms_sel = [term, *tags] if (main_effects and len(tags) == 2) else [term]
+        data["mid"] = estimator._predict_internal(X=data, output_type="link", terms=terms_sel)
         if not intercept:
             data["mid"] -= estimator.intercept_
 
     if len(tags) == 1:
         enc = estimator._encoder(tag=term, order=1)
         ety = enc.type
-        if ety != "factor" or lumped:
-            df = estimator.main_effects(term).copy()
-        else:
-            lvs = enc.olvs
-            df = pd.DataFrame({
-                term: pd.Categorical(lvs, categories=lvs),
-                f"{term}_levels": list(range(1, len(lvs) + 1)),
-            })
-            df["mid"] = estimator.effect(term=term, x=df)
+        df = estimator.main_effects(term).copy() if (ety != "factor" or lumped) else pd.DataFrame({
+            term: pd.Categorical(enc.olvs, categories=enc.olvs),
+        }).assign(mid=lambda d: estimator.effect(term=term, x=d))
         if intercept:
             df["mid"] += estimator.intercept_
         p = p9.ggplot(data=df, mapping=p9.aes(x=term, y="mid"))
         if style == "effect":
             if ety == "linear":
-                p = p + _geom_line(**kwargs)
+                p = p + _safe_geom(p9.geom_line, **kwargs)
                 if theme is not None:
-                    p = p + p9.aes(color="mid") + pt.scale_color_theme(theme)
+                    p = p + p9.aes(color="mid") + ct.scale_color_theme(theme)
             elif ety == "constant":
                 xval = df[[f"{term}_min", f"{term}_max"]].to_numpy().ravel("C")
                 yval = np.repeat(df["mid"].to_numpy(), 2)
-                path_df = pd.DataFrame({term: xval, "mid": yval})
-                p += _geom_path(data=path_df, **kwargs)
+                p = p + _safe_geom(p9.geom_path, data=pd.DataFrame({term: xval, "mid": yval}), **kwargs)
                 if theme is not None:
-                    p = p + p9.aes(color="mid") + pt.scale_color_theme(theme)
+                    p = p + p9.aes(color="mid") + ct.scale_color_theme(theme)
             else:
-                p += _geom_col(**kwargs)
+                p = p + _safe_geom(p9.geom_col, **kwargs)
                 if theme is not None:
-                    p = p + p9.aes(fill="mid") + pt.scale_fill_theme(theme)
-        if style == "data":
-            jit = 0
+                    p = p + p9.aes(fill="mid") + ct.scale_fill_theme(theme)
+        else:
+            jit = jitter[0] if ety == "factor" else 0
             if ety == "factor":
-                jit = jitter[0]
                 data[term] = enc.transform(data[term], lumped=lumped)
-            p += _geom_jitter(p9.aes(y="mid"), data=data, width=jit, height=0, **kwargs)
+            p = p + _safe_geom(p9.geom_jitter, p9.aes(y="mid"), data=data, width=jit, height=0, extra_args=["width", "height"], **kwargs)
             if theme is not None:
-                p = p + p9.aes(color="mid") + pt.scale_color_theme(theme)
+                p = p + p9.aes(color="mid") + ct.scale_color_theme(theme)
+        return p
 
-    elif len(tags) == 2:
-        xtag, ytag = tags[0], tags[1]
-        xenc = estimator._encoder(tag=xtag, order=2)
-        yenc = estimator._encoder(tag=ytag, order=2)
-        xety, yety = xenc.type, yenc.type
-        if xety != "factor" or lumped:
-            xfrm = xenc.frame
-        else:
-            xlvs = xenc.olvs
-            xfrm = pd.DataFrame({
-                xtag: pd.Categorical(xlvs, categories=xlvs),
-                f"{xtag}_levels": list(range(1, len(xlvs) + 1)),
-            })
-        if yety != "factor" or lumped:
-            yfrm = yenc.frame
-        else:
-            ylvs = yenc.olvs
-            yfrm = pd.DataFrame({
-                ytag: pd.Categorical(ylvs, categories=ylvs),
-                f"{ytag}_levels": list(range(1, len(ylvs) + 1)),
-            })
-        xidx = np.tile(np.arange(len(xfrm)), len(yfrm))
-        yidx = np.repeat(np.arange(len(yfrm)), len(xfrm))
-        df = pd.concat(
-            [xfrm.iloc[xidx].reset_index(drop=True), yfrm.iloc[yidx].reset_index(drop=True)],
-            axis=1,
-        )
-        df["mid"] = estimator.effect(term=term, x=df)
+    xtag, ytag = tags[0], tags[1]
+    xenc = estimator._encoder(tag=xtag, order=2)
+    yenc = estimator._encoder(tag=ytag, order=2)
+    xety, yety = xenc.type, yenc.type
+    xfrm = xenc.frame if (xety != "factor" or lumped) else pd.DataFrame({xtag: pd.Categorical(xenc.olvs, categories=xenc.olvs)})
+    yfrm = yenc.frame if (yety != "factor" or lumped) else pd.DataFrame({ytag: pd.Categorical(yenc.olvs, categories=yenc.olvs)})
+
+    if style == "effect":
+        xres, yres = (resolution, resolution) if isinstance(resolution, int) else resolution
+        xval = xfrm[xtag].unique() if xety == "factor" else np.linspace(xfrm[f"{xtag}_min"].min(), xfrm[f"{xtag}_max"].max(), xres)
+        yval = yfrm[ytag].unique() if yety == "factor" else np.linspace(yfrm[f"{ytag}_min"].min(), yfrm[f"{ytag}_max"].max(), yres)
+        grid_df = pd.DataFrame({xtag: np.repeat(xval, len(yval)), ytag: np.tile(yval, len(xval))})
+        grid_df["mid"] = estimator.effect(term=term, x=grid_df)
         if intercept:
-            df["mid"] += estimator.intercept_
+            grid_df["mid"] += estimator.intercept_
         if main_effects:
-            df["mid"] += estimator.effect(term=xtag, x=df) + estimator.effect(term=ytag, x=df)
-        p = p9.ggplot(df, p9.aes(x=xtag, y=ytag))
-        if style == "effect":
-            xres, yres = (resolution, resolution) if isinstance(resolution, int) else resolution
-            if xety == "factor":
-                xval = xfrm[xtag].unique()
-            else:
-                xmin, xmax = df[f"{xtag}_min"].min(), df[f"{xtag}_max"].max()
-                xval = np.linspace(xmin, xmax, xres)
-            if yety == "factor":
-                yval = yfrm[ytag].unique()
-            else:
-                ymin, ymax = df[f"{ytag}_min"].min(), df[f"{ytag}_max"].max()
-                yval = np.linspace(ymin, ymax, yres)
-            grid_df = pd.DataFrame({
-                xtag: np.repeat(xval, len(yval)),
-                ytag: np.tile(yval, len(xval)),
-            })
-            grid_df["mid"] = estimator.effect(term=term, x=grid_df)
-            if intercept:
-                grid_df["mid"] += estimator.intercept_
-            if main_effects:
-                grid_df["mid"] += estimator.effect(term=xtag, x=grid_df) + estimator.effect(term=ytag, x=grid_df)
-            p += _geom_raster(p9.aes(x=xtag, y=ytag, fill="mid"), data=grid_df, **kwargs)
-            p += pt.scale_fill_theme(theme if theme is not None else "midr")
-        if style == "data":
-            xjit, yjit = 0, 0
-            if xety == "factor":
-                xjit = jitter[0]
-                data[xtag] = xenc.transform(data[xtag], lumped=lumped)
-            if yety == "factor":
-                yjit = jitter[1]
-                data[ytag] = yenc.transform(data[ytag], lumped=lumped)
-            p += _geom_jitter(mapping=p9.aes(color="mid"), data=data, width=xjit, height=yjit, **kwargs)
-            if theme is not None:
-                p += pt.scale_color_theme(theme)
-            else:
-                p += p9.scale_color_continuous()
-    return p
+            grid_df["mid"] += estimator.effect(term=xtag, x=grid_df) + estimator.effect(term=ytag, x=grid_df)
+        p = p9.ggplot(grid_df, p9.aes(x=xtag, y=ytag, fill="mid")) + _safe_geom(p9.geom_raster, **kwargs)
+        p = p + ct.scale_fill_theme(theme if theme is not None else "azurerose")
+        return p
+
+    xjit = jitter[0] if xety == "factor" else 0
+    yjit = jitter[1] if yety == "factor" else 0
+    if xety == "factor":
+        data[xtag] = xenc.transform(data[xtag], lumped=lumped)
+    if yety == "factor":
+        data[ytag] = yenc.transform(data[ytag], lumped=lumped)
+    p = p9.ggplot(data, p9.aes(x=xtag, y=ytag)) + _safe_geom(
+        p9.geom_jitter, p9.aes(color="mid"), data=data, width=xjit, height=yjit, extra_args=["width", "height"], **kwargs
+    )
+    return p + (ct.scale_color_theme(theme) if theme is not None else p9.scale_color_continuous())
 
 
-def plot_importance(
-    importance: MIDImportance,
-    style: Literal["barplot", "heatmap"] = "barplot",
-    theme: str | pt.color_theme | None = None,
-    terms: list[str] | None = None,
-    max_nterms: int | None = 30,
-    **kwargs,
-):
+def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap"] = "barplot", theme=None, terms=None, max_nterms=30, **kwargs):
     _require_plotnine()
-    style = utils.match_arg(style, ["barplot", "heatmap", "boxplot", "violinplot", "sinaplot"])
     imp_df = importance.importance.copy()
     if terms is not None:
         imp_df = imp_df[imp_df["term"].isin(terms)]
     if style != "heatmap" and max_nterms is not None:
         imp_df = imp_df.head(max_nterms)
     if style == "barplot":
-        p = (
-            p9.ggplot(imp_df, p9.aes(x="term", y="importance"))
-            + _geom_col(**kwargs)
-            + p9.coord_flip()
-            + p9.labs(x="")
-        )
+        p = p9.ggplot(imp_df, p9.aes(x="term", y="importance")) + _safe_geom(p9.geom_col, **kwargs) + p9.coord_flip() + p9.labs(x="")
         if theme is not None:
-            theme = pt.color_theme(theme)
-            var_fill = "order" if theme.theme_type == "qualitative" else "importance"
-            p = p + p9.aes(fill=var_fill) + pt.scale_fill_theme(theme)
-    elif style == "heatmap":
-        split_terms = imp_df["term"].str.split(":", expand=True)
-        if split_terms.shape[1] == 1:
-            split_terms.loc[:, 1] = None
-        split_terms[1] = split_terms[1].fillna(split_terms[0])
-        df1 = pd.DataFrame({"x": split_terms[0], "y": split_terms[1], "importance": imp_df["importance"]})
-        df2 = pd.DataFrame({"x": split_terms[1], "y": split_terms[0], "importance": imp_df["importance"]})
-        df = pd.concat([df1, df2]).drop_duplicates(ignore_index=True)
-        all_vars = pd.unique(np.concatenate([split_terms[0], split_terms[1]]))
-        df["x"] = pd.Categorical(df["x"], categories=all_vars)
-        df["y"] = pd.Categorical(df["y"], categories=all_vars)
-        p = (
-            p9.ggplot(df, p9.aes(x="x", y="y", fill="importance"))
-            + _geom_tile(**kwargs)
-            + p9.labs(x="", y="")
-        )
-        p += pt.scale_fill_theme(theme if theme is not None else "grayscale")
-    elif style in ["boxplot", "violinplot", "sinaplot"]:
-        sel_terms = imp_df["term"].tolist()
-        dist_df = importance.predictions[sel_terms].melt(var_name="term", value_name="mid")
-        dist_df = dist_df.merge(imp_df[["term", "order", "importance"]], on="term")
-        dist_df["term"] = pd.Categorical(dist_df["term"], categories=sel_terms[::-1], ordered=True)
-        p = p9.ggplot(dist_df, p9.aes(x="term", y="mid"))
-        if style == "boxplot":
-            p += _geom_boxplot(**kwargs)
-        elif style == "violinplot":
-            kwargs.setdefault("scale", "width")
-            p += _geom_violin(**kwargs)
-        elif style == "sinaplot":
-            kwargs.setdefault("scale", "width")
-            kwargs.setdefault("method", "density")
-            p += _geom_sina(**kwargs)
-        p = p + p9.coord_flip() + p9.labs(x="")
-        if theme is not None:
-            theme = pt.color_theme(theme)
-            if style != "sinaplot":
-                var_fill = "order" if theme.theme_type == "qualitative" else "importance"
-                p = p + p9.aes(fill=var_fill, group="term") + pt.scale_fill_theme(theme)
-            else:
-                var_color = "order" if theme.theme_type == "qualitative" else ("importance" if theme.theme_type == "sequential" else "mid")
-                p = p + p9.aes(color=var_color, group="term") + pt.scale_color_theme(theme)
-    return p
-
-
-def plot_breakdown(
-    breakdown: MIDBreakdown,
-    style: Literal["waterfall", "barplot"] = "waterfall",
-    theme: str | pt.color_theme | None = None,
-    terms: list[str] | None = None,
-    max_nterms: int | None = 15,
-    others: str = "others",
-    pattern: list[str] | None = None,
-    format_args: dict[str, Any] | None = None,
-    **kwargs,
-):
-    _require_plotnine()
-    if pattern is None:
-        pattern = ["%t=%v", "%t:%t"]
-    if format_args is None:
-        format_args = {}
-    style = utils.match_arg(style, ["waterfall", "barplot"])
-    brk_df = breakdown.breakdown.copy()
-    others_value = 0.0
-    use_others = False
-    if terms is not None:
-        in_terms = brk_df["term"].isin(terms)
-        resid = brk_df[~in_terms]["mid"].sum()
-        brk_df = brk_df[in_terms].copy()
-        if resid != 0:
-            others_value += resid
-            use_others = True
-    nmax = min(max_nterms, len(brk_df)) if max_nterms is not None else len(brk_df)
-    if nmax < len(brk_df):
-        resid = brk_df.iloc[max_nterms - 1 :]["mid"].sum()
-        brk_df = brk_df.head(max_nterms - 1).copy()
-        others_value += resid
-        use_others = True
-    inputs = pd.DataFrame(breakdown.data).iloc[0]
-    values = {}
-    for col, val in inputs.items():
-        if isinstance(val, (float, np.number)):
-            values[col] = f"{{:.{format_args.get('digits', 4)}g}}".format(val)
-        else:
-            values[col] = str(val)
-    if len(pattern) < 1:
-        pattern = ["%t=%v", "%t:%t"]
-    if len(pattern) < 2:
-        pattern = [pattern[0], "%t:%t"]
-    labels = []
-    for i in range(len(brk_df)):
-        term = brk_df.iloc[i]["term"]
-        tags = str(term).split(":")
-        if len(tags) == 1:
-            t = tags[0]
-            label = pattern[0].replace("%t", t).replace("%v", values.get(t, ""))
-        else:
-            label = pattern[1]
-            for j in range(min(len(tags), 2)):
-                t = tags[j]
-                label = label.replace("%t", t, 1).replace("%v", values.get(t, ""), 1)
-        labels.append(label)
-    brk_df["term"] = labels
-    if use_others:
-        brk_df = pd.concat([brk_df, pd.DataFrame({"term": [others], "mid": [others_value]})], ignore_index=True)
-    brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1])
-    if style == "waterfall":
-        intercept = breakdown.intercept
-        cs = np.cumsum(np.r_[intercept, brk_df["mid"]])
-        brk_df["xmin"], brk_df["xmax"] = cs[:-1], cs[1:]
-        brk_df["ymin"] = brk_df["term"].cat.codes + 1 - 0.4
-        brk_df["ymax"] = brk_df["term"].cat.codes + 1 + 0.4
-        brk_df["ymin2"] = (brk_df["ymin"] - 1).clip(lower=brk_df["ymin"].min())
-        p = (
-            p9.ggplot(brk_df, p9.aes(y="term"))
-            + _geom_vline(xintercept=intercept, size=0.5)
-            + _geom_rect(p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax"), **kwargs)
-            + _geom_linerange(p9.aes(x="xmax", ymax="ymax", ymin="ymin2"), size=0.5)
-            + p9.labs(x="yhat")
-            + p9.scale_y_discrete(name="")
-        )
+            t_obj = ct.colortheme(theme)
+            p = p + p9.aes(fill="order" if t_obj.theme_type == "qualitative" else "importance") + ct.scale_fill_theme(t_obj)
+        return p
+    split_terms = imp_df["term"].str.split(":", expand=True)
+    if split_terms.shape[1] == 1:
+        split_terms[1] = split_terms[0]
     else:
-        p = (
-            p9.ggplot(brk_df, p9.aes(x="term", y="mid"))
-            + _geom_col(**kwargs)
-            + _geom_hline(yintercept=0, linetype="dashed", color="#808080")
-            + p9.coord_flip()
-            + p9.labs(x="")
-        )
-    if theme is not None:
-        theme = pt.color_theme(theme)
-        if theme.theme_type == "qualitative":
-            mid_sign = np.where(brk_df["mid"] > 0, "> 0", "< 0")
-            p = p + p9.aes(fill=mid_sign) + pt.scale_fill_theme(theme) + p9.labs(fill="mid")
-        else:
-            p = p + p9.aes(fill="mid") + pt.scale_fill_theme(theme)
-    return p
+        split_terms[1] = split_terms[1].fillna(split_terms[0])
+    df1 = pd.DataFrame({"x": split_terms[0], "y": split_terms[1], "importance": imp_df["importance"]})
+    df2 = pd.DataFrame({"x": split_terms[1], "y": split_terms[0], "importance": imp_df["importance"]})
+    df = pd.concat([df1, df2]).drop_duplicates(ignore_index=True)
+    return p9.ggplot(df, p9.aes(x="x", y="y", fill="importance")) + _safe_geom(p9.geom_tile, **kwargs) + ct.scale_fill_theme(theme or "grayscale")
 
 
-def plot_conditional(
-    conditional: MIDConditional,
-    style: Literal["ice", "centered"] = "ice",
-    theme: str | pt.color_theme | None = None,
-    term: str | None = None,
-    var_alpha: str | None = None,
-    var_color: str | None = None,
-    var_linetype: str | None = None,
-    var_linewidth: str | None = None,
-    reference: int = 0,
-    points: bool = True,
-    sample: list[Any] | None = None,
-    **kwargs,
-):
+def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "barplot"] = "waterfall", theme=None, **kwargs):
     _require_plotnine()
-    style = utils.match_arg(style, ["ice", "centered"])
-    variable = conditional.variable
-    obs_df = conditional.observed.copy()
-    con_df = conditional.conditional.copy()
-    values = conditional.values
-    yvar = "yhat"
+    brk_df = breakdown.breakdown.copy()
+    brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1])
+    if style == "barplot":
+        return p9.ggplot(brk_df, p9.aes(x="term", y="mid")) + _safe_geom(p9.geom_col, **kwargs) + p9.coord_flip()
+    intercept = breakdown.intercept
+    cs = np.cumsum(np.r_[intercept, brk_df["mid"]])
+    brk_df["xmin"], brk_df["xmax"] = cs[:-1], cs[1:]
+    brk_df["ymin"] = brk_df["term"].cat.codes + 1 - 0.4
+    brk_df["ymax"] = brk_df["term"].cat.codes + 1 + 0.4
+    return (
+        p9.ggplot(brk_df, p9.aes(y="term"))
+        + _safe_geom(p9.geom_vline, xintercept=intercept, size=0.5)
+        + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax"), **kwargs)
+    )
 
-    if term is not None:
-        if getattr(conditional, "conditional_effects", None) is None:
-            raise ValueError("the term effects are not stored in the object")
-        yvar = f"mid({term})"
-        obs_df[yvar] = conditional.observed_effects[term]
-        con_df[yvar] = conditional.conditional_effects[term]
 
-    if style == "centered":
-        if reference < 0:
-            reference = len(values) + reference
-        ref_idx = min(len(values) - 1, max(0, reference))
-        ref = values[ref_idx]
-        ref_df = con_df.loc[con_df[variable] == ref, [".id", yvar]].rename(columns={yvar: "yref"})
-        obs_df = pd.merge(obs_df, ref_df, on=".id")
-        con_df = pd.merge(con_df, ref_df, on=".id")
-        ynew = f"centered {yvar}"
-        obs_df[ynew] = obs_df[yvar] - obs_df["yref"]
-        con_df[ynew] = con_df[yvar] - con_df["yref"]
-        yvar = ynew
+def plotnine_conditional(conditional: MIDConditional, **kwargs):
+    _require_plotnine()
+    return (
+        p9.ggplot(conditional.conditional, p9.aes(x=conditional.variable, y="yhat", group=".id"))
+        + _safe_geom(p9.geom_line, alpha=0.35, **kwargs)
+    )
 
-    if sample is not None:
-        obs_df = obs_df[obs_df[".id"].isin(sample)]
-        con_df = con_df[con_df[".id"].isin(sample)]
 
-    if len(obs_df) == 0:
-        import warnings
-        warnings.warn("no observations found")
-        return None
+def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
+    _require_plotnine()
+    df = sensitivity.sensitivity.melt(id_vars=["term", "order"], value_vars=["SU", "SC"], var_name="component", value_name="index")
+    return p9.ggplot(df, p9.aes(x="term", y="index", fill="component")) + _safe_geom(p9.geom_col, **kwargs) + p9.coord_flip() + ct.scale_fill_theme(theme or "ukiyoe")
 
-    cols_to_merge = [c for c in obs_df.columns if c not in con_df.columns or c == ".id"]
-    con_df = pd.merge(con_df, obs_df[cols_to_merge], on=".id", how="left")
 
-    mapping_args = {}
-    if var_alpha is not None: mapping_args["alpha"] = var_alpha
-    if var_color is not None: mapping_args["color"] = var_color
-    if var_linetype is not None: mapping_args["linetype"] = var_linetype
-    if var_linewidth is not None: mapping_args["linewidth"] = var_linewidth
-
-    p = p9.ggplot(data=obs_df, mapping=p9.aes(x=variable, y=yvar, **mapping_args))
-    p += _geom_line(p9.aes(group=".id"), data=con_df, **kwargs)
-    if points:
-        p += _geom_point(data=obs_df, **kwargs)
-    if var_color is not None and theme is not None:
-        p += pt.scale_color_theme(theme)
-    return p
+def plotnine_midlist(midlist: MIDList, term: str | None = None, theme=None, **kwargs):
+    _require_plotnine()
+    from .api import MIDRegressor
+    if len(midlist) > 0 and isinstance(midlist[0], MIDRegressor):
+        term = term or midlist[0].terms()[0]
+        dfs = [m.main_effects(term).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items)]
+        df = pd.concat(dfs, ignore_index=True)
+        return p9.ggplot(df, p9.aes(x=term, y="mid", color="model")) + _safe_geom(p9.geom_line, **kwargs) + ct.scale_color_theme(theme or "ukiyoe")
+    raise TypeError("plotnine_midlist currently supports MIDList of MIDRegressor.")

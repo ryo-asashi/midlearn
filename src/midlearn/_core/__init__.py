@@ -4,7 +4,7 @@ from .link import LinkFunction, get_link
 from .encoding import NumericEncoder, FactorEncoder, make_encoder
 from .terms import resolve_terms
 from .design import DesignBlock, build_term_matrix, build_design_blocks
-from .solver import SolverResult, solve_mid_system
+from .solver import SolverResult, solve_system
 
 __all__ = [
     "LinkFunction",
@@ -17,5 +17,5 @@ __all__ = [
     "build_term_matrix",
     "build_design_blocks",
     "SolverResult",
-    "solve_mid_system",
+    "solve_system",
 ]

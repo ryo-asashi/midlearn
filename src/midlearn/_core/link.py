@@ -25,38 +25,46 @@ def _clip_pos(y: np.ndarray) -> np.ndarray:
     return np.maximum(y, _EPS)
 
 
-def get_link(name: str | None) -> LinkFunction:
-    if name is None or name == "identity":
+def get_link(link: str | LinkFunction | None) -> LinkFunction:
+    if isinstance(link, LinkFunction):
+        return link
+    if link is None or link == "identity":
         return LinkFunction(
             name="identity",
             forward=lambda y: np.asarray(y, dtype=float),
             inverse=lambda eta: np.asarray(eta, dtype=float),
         )
-    if name == "logit":
+    if link == "logit":
         return LinkFunction(
             name="logit",
             forward=lambda y: special.logit(_clip_prob(np.asarray(y, dtype=float))),
             inverse=lambda eta: special.expit(np.asarray(eta, dtype=float)),
         )
-    if name == "probit":
+    if link == "probit":
         return LinkFunction(
             name="probit",
             forward=lambda y: special.ndtri(_clip_prob(np.asarray(y, dtype=float))),
             inverse=lambda eta: special.ndtr(np.asarray(eta, dtype=float)),
         )
-    if name == "log":
+    if link == "log":
         return LinkFunction(
             name="log",
             forward=lambda y: np.log(_clip_pos(np.asarray(y, dtype=float))),
             inverse=lambda eta: np.exp(np.asarray(eta, dtype=float)),
         )
-    if name == "sqrt":
+    if link == "log1p":
+        return LinkFunction(
+            name="log1p",
+            forward=lambda y: np.log1p(np.maximum(np.asarray(y, dtype=float), -1.0 + _EPS)),
+            inverse=lambda eta: np.expm1(np.asarray(eta, dtype=float)),
+        )
+    if link == "sqrt":
         return LinkFunction(
             name="sqrt",
             forward=lambda y: np.sqrt(np.maximum(np.asarray(y, dtype=float), 0.0)),
             inverse=lambda eta: np.square(np.maximum(np.asarray(eta, dtype=float), 0.0)),
         )
-    if name == "inverse":
+    if link == "inverse":
         def _inv(arr: np.ndarray) -> np.ndarray:
             a = np.asarray(arr, dtype=float)
             sign = np.where(a >= 0, 1.0, -1.0)
@@ -68,6 +76,6 @@ def get_link(name: str | None) -> LinkFunction:
             inverse=_inv,
         )
     raise ValueError(
-        f"Unsupported link '{name}'. Supported links: "
-        "'identity', 'logit', 'probit', 'log', 'sqrt', 'inverse'."
+        f"Unsupported link '{link}'. Supported links: "
+        "'identity', 'logit', 'probit', 'log', 'log1p', 'sqrt', 'inverse', or a LinkFunction."
     )

@@ -7,21 +7,56 @@ try:
 except PackageNotFoundError:
     __version__ = "0.2.0-dev"
 
-from .api import MIDRegressor, MIDExplainer, MIDImportance, MIDBreakdown, MIDConditional
-from .plotting import plot_effect, plot_importance, plot_breakdown, plot_conditional
-from .plotting_theme import color_theme, scale_color_theme, scale_fill_theme, scale_colour_theme
+from ._core.link import LinkFunction
+from .options import get_option, set_option, reset_options, config_context
+from .api import (
+    MIDRegressor,
+    MIDExplainer,
+    MIDImportance,
+    MIDBreakdown,
+    MIDConditional,
+    MIDSensitivity,
+    MIDList,
+)
+from .plotting import (
+    plot_effect,
+    persp,
+    plot_importance,
+    plot_breakdown,
+    plot_conditional,
+    plot_sensitivity,
+    plot_midlist,
+)
+from .colortheme import (
+    colortheme,
+    color_theme,
+    scale_color_theme,
+    scale_colour_theme,
+    scale_fill_theme,
+)
 from .shapley import MIDShapley, plot_shapley
 
 __all__ = [
+    "LinkFunction",
+    "get_option",
+    "set_option",
+    "reset_options",
+    "config_context",
     "MIDRegressor",
     "MIDExplainer",
     "MIDImportance",
     "MIDBreakdown",
     "MIDConditional",
+    "MIDSensitivity",
+    "MIDList",
     "plot_effect",
+    "persp",
     "plot_importance",
     "plot_breakdown",
     "plot_conditional",
+    "plot_sensitivity",
+    "plot_midlist",
+    "colortheme",
     "color_theme",
     "scale_color_theme",
     "scale_colour_theme",

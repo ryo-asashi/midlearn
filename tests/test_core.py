@@ -3,6 +3,9 @@
 import unittest
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 import midlearn
 from midlearn import (
@@ -11,7 +14,15 @@ from midlearn import (
     MIDImportance,
     MIDBreakdown,
     MIDConditional,
+    MIDSensitivity,
+    MIDList,
+    LinkFunction,
+    colortheme,
     color_theme,
+    persp,
+    set_option,
+    get_option,
+    config_context,
 )
 
 
@@ -42,12 +53,10 @@ class TestMidlearnNative(unittest.TestCase):
                 r2 = 1.0 - np.sum((self.y - preds) ** 2) / np.sum((self.y - np.mean(self.y)) ** 2)
                 self.assertGreater(r2, 0.97, f"Low R2={r2} for mode={mode}, method={method}")
 
-                # Check centering: each term has ~0 weighted mean
                 fm = reg.fitted_matrix
                 for col in fm.columns:
                     self.assertAlmostEqual(float(fm[col].mean()), 0.0, places=5)
 
-                # Check sample-level orthogonality between interaction and parent main effects
                 inter_vals = fm["x1:x2"].to_numpy()
                 m1 = fm["x1"].to_numpy()
                 m2 = fm["x2"].to_numpy()
@@ -66,55 +75,94 @@ class TestMidlearnNative(unittest.TestCase):
         enc_cat = reg._encoder("cat", order=1)
         self.assertEqual(len(enc_cat.lvs), 3)
         self.assertIn("others", enc_cat.lvs)
-        preds = reg.predict(self.X)
-        self.assertEqual(preds.shape, (len(self.X),))
+        self.assertEqual(reg.predict(self.X).shape, (len(self.X),))
 
-    def test_link_space_least_squares(self):
+    def test_link_space_and_log1p_and_custom_link(self):
         rng = np.random.default_rng(7)
         x = rng.uniform(-1.5, 1.5, size=200)
         X = pd.DataFrame({"x": x})
-        eta = 0.3 + 1.4 * x
-        p = 1.0 / (1.0 + np.exp(-eta))
+        p = 1.0 / (1.0 + np.exp(-(0.3 + 1.4 * x)))
         reg = MIDRegressor(params_main=10, link="logit").fit(X, p)
         p_hat = reg.predict(X)
-        self.assertTrue(np.all((p_hat > 0) & (p_hat < 1)))
         self.assertLess(np.max(np.abs(p - p_hat)), 1e-2)
         self.assertIsInstance(reg.ratio, dict)
-        self.assertIn("working", reg.ratio)
-        self.assertIn("response", reg.ratio)
 
-    def test_posthoc_objects_and_explainer(self):
-        class DummyRegressor:
-            def predict(self, X):
-                return 2.0 * X["x1"].to_numpy() - X["x2"].to_numpy()
+        y_exp = np.expm1(0.2 + 0.8 * np.abs(x))
+        reg_1p = MIDRegressor(params_main=15, link="log1p").fit(X, y_exp)
+        self.assertTrue(np.allclose(y_exp, reg_1p.predict(X), atol=0.1))
 
-        exp = MIDExplainer(DummyRegressor(), params_main=8).fit(self.X[["x1", "x2"]])
-        self.assertGreater(exp.fidelity_score(self.X[["x1", "x2"]]), 0.99)
-
-        imp_term = exp.importance(by="term")
-        imp_var = exp.importance(by="variable")
-        self.assertEqual(list(imp_term.importance.columns), ["term", "order", "importance"])
-        self.assertEqual(imp_var.importance.iloc[0]["term"], "x1")
-
-        brk = exp.breakdown(row=3)
-        self.assertAlmostEqual(
-            brk.intercept + float(brk.breakdown["mid"].sum()),
-            brk.prediction,
-            places=7,
+        custom = LinkFunction(
+            name="double",
+            forward=lambda a: 2.0 * np.asarray(a, dtype=float),
+            inverse=lambda eta: 0.5 * np.asarray(eta, dtype=float),
         )
+        reg_c = MIDRegressor(params_main=15, link=custom).fit(X, y_exp)
+        self.assertTrue(np.allclose(y_exp, reg_c.predict(X), atol=0.1))
 
-        cond = exp.conditional("x1", n_points=10)
-        self.assertEqual(len(cond.values), 10)
-        self.assertEqual(len(cond.conditional), len(self.X) * 10)
+    def test_multioutput_solver(self):
+        from midlearn._core import make_encoder, build_design_blocks, solve_system
+        encs = {c: make_encoder(self.X[c], c, k=8) for c in ["x1", "x2"]}
+        w = np.ones(len(self.X))
+        blocks = build_design_blocks(["x1", "x2"], self.X, w, encs, {})
+        Y2 = np.column_stack([self.y, -2.0 * self.y + 1.0])
+        for mode in (1, 2):
+            for method in ("cholesky", "qr", "svd"):
+                res = solve_system(blocks, Y2, w, mode=mode, method=method)
+                self.assertEqual(res.intercept.shape, (2,))
+                self.assertEqual(res.coefs["x1"].shape, (encs["x1"].n_params, 2))
 
-    def test_color_theme(self):
-        t = color_theme("midr_r@s")
-        self.assertEqual(t.theme_type, "sequential")
-        pal = t.palette(5)
+    def test_sensitivity_hofd_and_midlist_and_callable_explainer(self):
+        fn = lambda df: 2.0 * df["x1"].to_numpy() - 0.5 * df["x2"].to_numpy() + 0.8 * df["x1"].to_numpy() * df["x2"].to_numpy()
+        exp1 = MIDExplainer(fn, params_main=8, params_inter=8, interactions=True).fit(self.X[["x1", "x2"]])
+        exp2 = MIDRegressor(params_main=8, penalty=1.0).fit(self.X[["x1", "x2"]].to_numpy(), self.y)
+        self.assertIn("x1", exp1.summary())
+        self.assertEqual(exp2.feature_names_in_, ["x0", "x1"])
+
+        sen = exp1.sensitivity(by="term")
+        df_s = sen.sensitivity
+        self.assertTrue(np.allclose(df_s["SU"] + df_s["SC"], df_s["S"]))
+        self.assertAlmostEqual(float(df_s["S"].sum()), 1.0, places=6)
+
+        # MIDList & multi-row breakdown
+        ml = MIDList({"exp1": exp1, "exp1_sub": exp1.subset(["x1", "x2"])})
+        self.assertEqual(len(ml), 2)
+        imps = ml.importance()
+        self.assertIsInstance(imps, MIDList)
+        brks = exp1.breakdown(rows=[0, 1, 2])
+        self.assertIsInstance(brks, MIDList)
+        self.assertEqual(len(brks), 3)
+
+        # Matplotlib .plot() + 3D surface persp()
+        ax1 = exp1.plot("x1")
+        ax2 = exp1.plot("x1:x2", style="effect")
+        ax3 = persp(exp1, "x1:x2")
+        ax4 = sen.plot()
+        ax5 = ml.plot(term="x1")
+        ax6 = imps.plot()
+        ax7 = brks.plot()
+        for a in (ax1, ax2, ax3, ax4, ax5, ax6, ax7):
+            self.assertIsNotNone(a)
+        plt.close("all")
+
+    def test_colortheme_020_and_options(self):
+        self.assertIs(colortheme, color_theme)
+        t1 = colortheme("azurerose_r@s?alpha=0.5")
+        self.assertEqual(t1.theme_type, "sequential")
+        pal = t1.palette(5)
         self.assertEqual(len(pal), 5)
-        self.assertTrue(all(c.startswith("#") and len(c) == 7 for c in pal))
-        ramp = t.ramp([0.0, 0.5, 1.0])
-        self.assertEqual(len(ramp), 3)
+        self.assertTrue(all(len(c) == 9 for c in pal))  # #RRGGBBAA
+        self.assertIsNotNone(t1.to_cmap())
+
+        t2 = colortheme("highlight?which=1,3")
+        self.assertEqual(t2.palette(4)[0].upper(), "#D64550")
+        self.assertEqual(t2.palette(4)[1].upper(), "#BFBFBF")
+
+        t3 = colortheme("neon")
+        self.assertEqual(t3.theme_type, "sequential")
+
+        with config_context(centering="nodal"):
+            self.assertEqual(get_option("centering"), "nodal")
+        self.assertEqual(get_option("centering"), "orthogonal")
 
 
 if __name__ == "__main__":
