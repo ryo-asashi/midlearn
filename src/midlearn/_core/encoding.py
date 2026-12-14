@@ -18,18 +18,26 @@ def _is_numeric_series(s: pd.Series) -> bool:
 @dataclass
 class NumericEncoder:
     name: str
-    kernel_type: int  # 1 = piecewise linear, 0 = step function (constant)
+    basis: Literal["linear", "constant"]
     knots: np.ndarray  # knots (linear) or bin midpoints (constant)
     breaks: np.ndarray  # bin edges for constant; same as knots for linear
     frame: pd.DataFrame
     type: str = field(init=False)
 
     def __post_init__(self) -> None:
-        self.type = "linear" if self.kernel_type == 1 else "constant"
+        if self.basis not in ("linear", "constant"):
+            raise ValueError(f"basis must be 'linear' or 'constant', got {self.basis!r}.")
+        self.type = self.basis
 
     @property
     def n_params(self) -> int:
         return len(self.knots)
+
+    @property
+    def bounds(self) -> tuple[float, float]:
+        if self.basis == "linear":
+            return (float(self.knots[0]), float(self.knots[-1]))
+        return (float(self.breaks[0]), float(self.breaks[-1]))
 
     def transform(self, x: pd.Series | np.ndarray, lumped: bool = True) -> np.ndarray:
         return np.asarray(x, dtype=float)
@@ -43,7 +51,7 @@ class NumericEncoder:
             B[:, 0] = 1.0
             return B
 
-        if self.kernel_type == 1:
+        if self.basis == "linear":
             idx = np.clip(np.searchsorted(self.knots, arr, side="right") - 1, 0, m - 2)
             t0 = self.knots[idx]
             t1 = self.knots[idx + 1]
@@ -99,7 +107,7 @@ def make_encoder(
     x: pd.Series,
     name: str,
     k: int | None = None,
-    kernel_type: int = 1,
+    basis: Literal["linear", "constant"] = "linear",
     split: Literal["quantile", "uniform"] = "quantile",
     lump: Literal["none", "rank", "order", "auto"] = "none",
     others: str = "others",
@@ -114,7 +122,7 @@ def make_encoder(
         uniq = np.unique(valid)
         xmin, xmax = float(uniq[0]), float(uniq[-1])
 
-        if kernel_type == 1:
+        if basis == "linear":
             k_eff = 25 if k is None else max(2, int(k))
             if len(uniq) <= k_eff:
                 knots = uniq
@@ -125,13 +133,11 @@ def make_encoder(
             breaks = knots
             frame = pd.DataFrame({
                 name: knots,
-                f"{name}_min": knots,
-                f"{name}_max": knots,
                 f"{name}_levels": np.arange(1, len(knots) + 1),
             })
             return NumericEncoder(
                 name=name,
-                kernel_type=1,
+                basis="linear",
                 knots=knots,
                 breaks=breaks,
                 frame=frame,
@@ -161,7 +167,7 @@ def make_encoder(
             })
             return NumericEncoder(
                 name=name,
-                kernel_type=0,
+                basis="constant",
                 knots=knots,
                 breaks=breaks,
                 frame=frame,

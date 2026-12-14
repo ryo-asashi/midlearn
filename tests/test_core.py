@@ -10,6 +10,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import midlearn
+from midlearn.link import LinkFunction as SubLinkFunction, get_link
+from midlearn.encoding import make_encoder as sub_make_encoder
 from midlearn import (
     MIDRegressor,
     MIDExplainer,
@@ -71,7 +73,7 @@ class TestMidlearnNative(unittest.TestCase):
     def test_step_function_and_lump(self):
         reg = MIDRegressor(
             params_main=3,
-            kernel_type=0,
+            basis="constant",
             split="uniform",
             lump="rank",
             penalty=0.1,
@@ -95,6 +97,9 @@ class TestMidlearnNative(unittest.TestCase):
         reg_1p = MIDRegressor(params_main=15, link="log1p").fit(X, y_exp)
         self.assertTrue(np.allclose(y_exp, reg_1p.predict(X), atol=0.1))
 
+        self.assertIs(SubLinkFunction, LinkFunction)
+        self.assertIs(sub_make_encoder, midlearn.make_encoder)
+        self.assertEqual(get_link('logit').name, 'logit')
         custom = LinkFunction(
             name="double",
             forward=lambda a: 2.0 * np.asarray(a, dtype=float),
@@ -162,7 +167,11 @@ class TestMidlearnNative(unittest.TestCase):
             ).fit(self.X, self.y)
         out = buf.getvalue()
         self.assertIn("[MIDRegressor]", out)
-        self.assertEqual(reg._encoder("x1", order=1).n_params, enc_x1.n_params)
+        enc_fitted = reg._encoder("x1", order=1)
+        self.assertEqual(enc_fitted.n_params, enc_x1.n_params)
+        self.assertEqual(enc_fitted.bounds, (float(enc_x1.knots[0]), float(enc_x1.knots[-1])))
+        self.assertNotIn("x1_min", enc_fitted.frame.columns)
+        self.assertNotIn("x1_max", enc_fitted.frame.columns)
 
         # 2. Default terms=None plots all main effects in multi-panel grid with shared limits
         axes_all = reg.plot()

@@ -83,8 +83,9 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
     link : str, LinkFunction, or None, default=None
         Link function name (``'identity'``, ``'logit'``, ``'probit'``, ``'log'``,
         ``'log1p'``, ``'sqrt'``, ``'inverse'``) or a custom :class:`LinkFunction`.
-    kernel_type : int or tuple of (int, int), default=1
-        Encoding type for numeric features: ``1`` for piecewise linear, ``0`` for step function.
+    basis : {'linear', 'constant'} or tuple of str, default='linear'
+        Basis function for numeric features: ``'linear'`` for piecewise linear,
+        ``'constant'`` for step function.
     model_terms : list of str, str, or None, default=None
         Explicit term labels or formula expression to include in the model.
     interactions : bool, default=False
@@ -114,7 +115,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         params_inter: int | None = None,
         penalty: float = 0.0,
         link: str | LinkFunction | None = None,
-        kernel_type: int | tuple[int, int] = 1,
+        basis: Literal["linear", "constant"] | tuple[Literal["linear", "constant"], Literal["linear", "constant"]] = "linear",
         model_terms: list[str] | str | None = None,
         interactions: bool = False,
         split: Literal["quantile", "uniform"] | None = None,
@@ -130,7 +131,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self.params_inter = params_inter
         self.penalty = penalty
         self.link = link
-        self.kernel_type = kernel_type
+        self.basis = basis
         self.model_terms = model_terms
         self.interactions = interactions
         self.split = split
@@ -142,13 +143,16 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self.feature_names = feature_names
         self.verbose = verbose
 
-    def _parse_kernel_type(self) -> tuple[int, int]:
-        if isinstance(self.kernel_type, (tuple, list)):
-            if len(self.kernel_type) == 1:
-                return int(self.kernel_type[0]), int(self.kernel_type[0])
-            return int(self.kernel_type[0]), int(self.kernel_type[1])
-        k = int(self.kernel_type)
-        return k, k
+    def _parse_basis(self) -> tuple[Literal["linear", "constant"], Literal["linear", "constant"]]:
+        valid = ("linear", "constant")
+        if isinstance(self.basis, (tuple, list)):
+            b0 = self.basis[0]
+            b1 = self.basis[0] if len(self.basis) == 1 else self.basis[1]
+        else:
+            b0 = b1 = self.basis
+        if b0 not in valid or b1 not in valid:
+            raise ValueError(f"basis must be 'linear' or 'constant', got {self.basis!r}.")
+        return b0, b1
 
     def fit(self, X, y, sample_weight=None) -> MIDRegressor:
         """Fit the MID model to predictors ``X`` and target ``y``."""
@@ -185,7 +189,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
                 f"{len(X_df)} samples (centering='{centering_eff}', mode={self.mode}, method='{self.method}')..."
             )
 
-        k_main_type, k_inter_type = self._parse_kernel_type()
+        b_main, b_inter = self._parse_basis()
         used_main = {t for t in self.terms_ if ":" not in t}
         used_inter = {tag for t in self.terms_ if ":" in t for tag in t.split(":")}
         custom_enc = self.encoders or {}
@@ -202,7 +206,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
                         X_df[col],
                         name=col,
                         k=self.params_main,
-                        kernel_type=k_main_type,
+                        basis=b_main,
                         split=split_eff,
                         lump=self.lump,
                         weights=w_arr,
@@ -217,7 +221,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
                         X_df[col],
                         name=col,
                         k=self.params_inter if self.params_inter is not None else 10,
-                        kernel_type=k_inter_type,
+                        basis=b_inter,
                         split=split_eff,
                         lump=self.lump,
                         weights=w_arr,
@@ -565,7 +569,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         Fitted black-box model (scikit-learn compatible or plain ``Callable``).
     target_classes : str, list of str, or None, default=None
         Target class label(s) when explaining a classifier.
-    params_main, params_inter, penalty, link, kernel_type, model_terms, interactions, split, centering, lump, mode, method, encoders, feature_names, verbose
+    params_main, params_inter, penalty, link, basis, model_terms, interactions, split, centering, lump, mode, method, encoders, feature_names, verbose
         Passed to :class:`MIDRegressor`.
     """
 
@@ -577,7 +581,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         params_inter: int | None = None,
         penalty: float = 0.0,
         link: str | LinkFunction | None = None,
-        kernel_type: int | tuple[int, int] = 1,
+        basis: Literal["linear", "constant"] | tuple[Literal["linear", "constant"], Literal["linear", "constant"]] = "linear",
         model_terms: list[str] | str | None = None,
         interactions: bool = False,
         split: Literal["quantile", "uniform"] | None = None,
@@ -601,7 +605,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
             params_inter=params_inter,
             penalty=penalty,
             link=link,
-            kernel_type=kernel_type,
+            basis=basis,
             model_terms=model_terms,
             interactions=interactions,
             split=split,

@@ -240,7 +240,7 @@ def _plot_single_effect_mpl(
         x_labels = xenc.lvs
         x_eval = pd.Categorical(xenc.lvs, categories=xenc.lvs)
     else:
-        xval = np.linspace(float(xenc.frame[f"{xtag}_min"].min()), float(xenc.frame[f"{xtag}_max"].max()), xres)
+        xval = np.linspace(xenc.bounds[0], xenc.bounds[1], xres)
         x_labels = None
         x_eval = xval
     if yety == "factor":
@@ -248,7 +248,7 @@ def _plot_single_effect_mpl(
         y_labels = yenc.lvs
         y_eval = pd.Categorical(yenc.lvs, categories=yenc.lvs)
     else:
-        yval = np.linspace(float(yenc.frame[f"{ytag}_min"].min()), float(yenc.frame[f"{ytag}_max"].max()), yres)
+        yval = np.linspace(yenc.bounds[0], yenc.bounds[1], yres)
         y_labels = None
         y_eval = yval
 
@@ -775,8 +775,8 @@ def _plotnine_single_effect(
 
     if style == "effect":
         xres, yres = (resolution, resolution) if isinstance(resolution, int) else resolution
-        xval = xfrm[xtag].unique() if xety == "factor" else np.linspace(xfrm[f"{xtag}_min"].min(), xfrm[f"{xtag}_max"].max(), xres)
-        yval = yfrm[ytag].unique() if yety == "factor" else np.linspace(yfrm[f"{ytag}_min"].min(), yfrm[f"{ytag}_max"].max(), yres)
+        xval = xfrm[xtag].unique() if xety == "factor" else np.linspace(xenc.bounds[0], xenc.bounds[1], xres)
+        yval = yfrm[ytag].unique() if yety == "factor" else np.linspace(yenc.bounds[0], yenc.bounds[1], yres)
         grid_df = pd.DataFrame({xtag: np.repeat(xval, len(yval)), ytag: np.tile(yval, len(xval))})
         grid_df["mid"] = estimator.effect(term=term, x=grid_df)
         if intercept:
