@@ -239,5 +239,36 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(get_option("centering"), "orthogonal")
 
 
+    def test_theoretical_iwasawa_otsuka_and_weight_invariance(self):
+        from scipy.stats import norm
+        # Iwasawa & Otsuka (2023) Ch. 5: 1st-order UR = 1/6, 2nd-order UR = 0
+        z_grid = np.linspace(-6.0, 6.0, 40)
+        x1 = np.repeat(z_grid, 40)
+        z = np.tile(z_grid, 40)
+        x2 = x1 ** 2 - z ** 2
+        w = norm.pdf(x1) * norm.pdf(z)
+        y = x1 * x2
+        df_io = pd.DataFrame({"x1": x1, "x2": x2})
+
+        m1 = MIDRegressor(params_main=40, interactions=False, mode=1).fit(df_io, y, sample_weight=w)
+        m2 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=1).fit(df_io, y, sample_weight=w)
+        m3 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=2).fit(df_io, y, sample_weight=w)
+        self.assertAlmostEqual(m1.ratio_, 1.0 / 6.0, places=3)
+        self.assertLess(m2.ratio_, 1e-8)
+        self.assertLess(m3.ratio_, 1e-8)
+
+        # Weight scale invariance (with and without penalty)
+        for pen in (0.0, 10.0):
+            r_1 = MIDRegressor(penalty=pen, mode=1).fit(self.X[["x1", "x2"]], self.y)
+            r_big = MIDRegressor(penalty=pen, mode=1).fit(
+                self.X[["x1", "x2"]], self.y, sample_weight=np.full(len(self.y), 1e6)
+            )
+            r_sml = MIDRegressor(penalty=pen, mode=1).fit(
+                self.X[["x1", "x2"]], self.y, sample_weight=np.full(len(self.y), 1e-6)
+            )
+            self.assertAlmostEqual(r_1.ratio_, r_big.ratio_, places=7)
+            self.assertAlmostEqual(r_1.ratio_, r_sml.ratio_, places=7)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,18 @@ import numpy as np
 import pandas as pd
 
 
+def _dedup_sorted(vals: np.ndarray, tol: float) -> np.ndarray:
+    if len(vals) <= 1:
+        return vals
+    kept = [float(vals[0])]
+    for v in vals[1:]:
+        if float(v) - kept[-1] > tol:
+            kept.append(float(v))
+    if len(kept) > 1:
+        kept[-1] = float(vals[-1])
+    return np.asarray(kept, dtype=float)
+
+
 def _is_numeric_series(s: pd.Series) -> bool:
     return (
         pd.api.types.is_numeric_dtype(s)
@@ -124,7 +136,9 @@ def make_encoder(
         valid = arr[~np.isnan(arr)]
         if len(valid) == 0:
             raise ValueError(f"Feature '{name}' contains only NaN values.")
-        uniq = np.unique(valid)
+        raw_uniq = np.unique(valid)
+        span = max(1.0, float(raw_uniq[-1] - raw_uniq[0]))
+        uniq = _dedup_sorted(raw_uniq, tol=1e-10 * span)
         xmin, xmax = float(uniq[0]), float(uniq[-1])
 
         if basis == "linear":
@@ -132,7 +146,7 @@ def make_encoder(
             if len(uniq) <= k_eff:
                 knots = uniq
             elif split == "quantile":
-                knots = np.unique(np.quantile(valid, np.linspace(0.0, 1.0, k_eff)))
+                knots = _dedup_sorted(np.unique(np.quantile(valid, np.linspace(0.0, 1.0, k_eff))), tol=1e-10 * span)
             else:
                 knots = np.linspace(xmin, xmax, k_eff)
             breaks = knots
@@ -158,7 +172,7 @@ def make_encoder(
                 knots = uniq
             else:
                 if split == "quantile":
-                    breaks = np.unique(np.quantile(valid, np.linspace(0.0, 1.0, k_eff + 1)))
+                    breaks = _dedup_sorted(np.unique(np.quantile(valid, np.linspace(0.0, 1.0, k_eff + 1))), tol=1e-10 * span)
                 else:
                     breaks = np.linspace(xmin, xmax, k_eff + 1)
                 if len(breaks) < 2:
