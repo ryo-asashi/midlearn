@@ -1,6 +1,7 @@
 # src/midlearn/plotting.py
 
 from __future__ import annotations
+from math import ceil
 from typing import TYPE_CHECKING, Literal, Any
 
 if TYPE_CHECKING:
@@ -54,11 +55,40 @@ def _resolve_theme(theme: str | ct.colortheme | None, kind: str = "diverging") -
     return ct.colortheme(theme)
 
 
+def _sorted_heatmap_vars(imp_df: pd.DataFrame) -> list[str]:
+    """Order variables for importance heatmap by descending variable importance."""
+    var_scores: dict[str, float] = {}
+    for _, row in imp_df.iterrows():
+        tags = str(row["term"]).split(":")
+        val = float(row["importance"])
+        for tag in tags:
+            if len(tags) == 1:
+                var_scores[tag] = max(var_scores.get(tag, -1.0), val)
+            else:
+                var_scores[tag] = max(var_scores.get(tag, 0.0), val * 0.5)
+    return sorted(var_scores.keys(), key=lambda v: -var_scores[v])
+
+
+def _resolve_plot_terms(
+    estimator: MIDRegressor | MIDExplainer,
+    terms: str | list[str] | None,
+    term: str | None = None,
+) -> list[str]:
+    if term is not None and terms is None:
+        terms = term
+    if terms is None:
+        main = estimator.terms(main_effects=True, interactions=False)
+        return main if main else estimator.terms()
+    if isinstance(terms, str):
+        return [terms]
+    return list(terms)
+
+
 # =====================================================================
 # Matplotlib-native plotting functions (default .plot())
 # =====================================================================
 
-def plot_effect(
+def _plot_single_effect_mpl(
     estimator: MIDRegressor | MIDExplainer,
     term: str,
     style: Literal["effect", "data", "surface"] = "effect",
@@ -73,8 +103,6 @@ def plot_effect(
     ax=None,
     **kwargs,
 ):
-    """Plot a main effect or 2-way interaction using Matplotlib."""
-    style = utils.match_arg(style, ["effect", "data", "surface"])
     tags = term.split(":")
     lumped = lumped and not main_effects
     t_idx = 0 if target is None else target
@@ -134,7 +162,6 @@ def plot_effect(
         ax.set_title(term)
         return ax
 
-    # 2-way interaction
     xtag, ytag = tags[0], tags[1]
     xenc = estimator._encoder(tag=xtag, order=2)
     yenc = estimator._encoder(tag=ytag, order=2)
@@ -226,6 +253,101 @@ def plot_effect(
     return ax
 
 
+def plot_effect(
+    estimator: MIDRegressor | MIDExplainer,
+    terms: str | list[str] | None = None,
+    style: Literal["effect", "data", "surface"] = "effect",
+    theme: str | ct.colortheme | None = None,
+    intercept: bool = False,
+    main_effects: bool = False,
+    data: pd.DataFrame | None = None,
+    jitter: float | list[float] = 0.2,
+    resolution: int | tuple[int, int] = 60,
+    lumped: bool = True,
+    target: int | None = None,
+    ncols: int = 3,
+    ax=None,
+    term: str | None = None,
+    **kwargs,
+):
+    """Plot MID Component Functions.
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    terms : str, list of str, or None, default=None
+        Term name(s) to plot. Defaults to all main effects.
+    style : {'effect', 'data', 'surface'}, default='effect'
+        Plotting style. Use ``'surface'`` for 3D perspective plots of 2-way interactions.
+    theme : str, colortheme, or None, default=None
+        Color theme for 2D/3D plots.
+    intercept : bool, default=False
+        Whether to add the model intercept.
+    main_effects : bool, default=False
+        Whether to include parent main effects in 2-way interaction plots.
+    data : pandas.DataFrame or None, default=None
+        Data used when ``style='data'``.
+    jitter : float or list of float, default=0.2
+        Jitter width for categorical predictors when ``style='data'``.
+    resolution : int or tuple of (int, int), default=60
+        Evaluation grid resolution for 2-way interactions.
+    lumped : bool, default=True
+        Whether to use lumped factor levels.
+    target : int or None, default=None
+        Target output index for multi-output models.
+    ncols : int, default=3
+        Maximum number of columns when plotting multiple terms.
+    ax : matplotlib.axes.Axes or None, default=None
+        Target Axes (single-term plots only).
+    """
+    style = utils.match_arg(style, ["effect", "data", "surface"])
+    term_list = _resolve_plot_terms(estimator, terms=terms, term=term)
+    if len(term_list) == 1:
+        return _plot_single_effect_mpl(
+            estimator=estimator,
+            term=term_list[0],
+            style=style,
+            theme=theme,
+            intercept=intercept,
+            main_effects=main_effects,
+            data=data,
+            jitter=jitter,
+            resolution=resolution,
+            lumped=lumped,
+            target=target,
+            ax=ax,
+            **kwargs,
+        )
+
+    n = len(term_list)
+    nc = min(max(1, ncols), n)
+    nr = ceil(n / nc)
+    fig = plt.figure(figsize=(4.8 * nc, 3.8 * nr))
+    axes = []
+    for i, t in enumerate(term_list):
+        is_3d = style == "surface" and ":" in t
+        sub_ax = fig.add_subplot(nr, nc, i + 1, projection="3d" if is_3d else None)
+        _plot_single_effect_mpl(
+            estimator=estimator,
+            term=t,
+            style=style,
+            theme=theme,
+            intercept=intercept,
+            main_effects=main_effects,
+            data=data,
+            jitter=jitter,
+            resolution=resolution,
+            lumped=lumped,
+            target=target,
+            ax=sub_ax,
+            **kwargs,
+        )
+        axes.append(sub_ax)
+    fig.tight_layout()
+    return np.asarray(axes, dtype=object)
+
+
 def persp(
     estimator: MIDRegressor | MIDExplainer,
     term: str,
@@ -237,10 +359,10 @@ def persp(
     ax=None,
     **kwargs,
 ):
-    """3D perspective surface plot for 2-way MID interactions (midr::persp.mid equivalent)."""
+    """Perspective 3D Surface Plots of MID Component Functions."""
     return plot_effect(
         estimator=estimator,
-        term=term,
+        terms=term,
         style="surface",
         theme=theme,
         intercept=intercept,
@@ -261,6 +383,7 @@ def plot_importance(
     ax=None,
     **kwargs,
 ):
+    """Plot Term and Variable Importance."""
     style = utils.match_arg(style, ["barplot", "heatmap", "boxplot"])
     imp_df = importance.importance.copy()
     if terms is not None:
@@ -277,15 +400,13 @@ def plot_importance(
         ax.set_xlabel(f"importance ({importance.measure})")
         ax.set_title("MID Importance")
     elif style == "heatmap":
-        split_t = imp_df["term"].str.split(":", expand=True)
-        if split_t.shape[1] == 1:
-            split_t[1] = split_t[0]
-        else:
-            split_t[1] = split_t[1].fillna(split_t[0])
-        vars_u = list(dict.fromkeys(list(split_t[0]) + list(split_t[1])))
+        vars_u = _sorted_heatmap_vars(imp_df)
         mat = np.zeros((len(vars_u), len(vars_u)), dtype=float)
         idx_map = {v: i for i, v in enumerate(vars_u)}
-        for (_, row), a, b in zip(imp_df.iterrows(), split_t[0], split_t[1]):
+        for _, row in imp_df.iterrows():
+            tags = str(row["term"]).split(":")
+            a = tags[0]
+            b = tags[1] if len(tags) > 1 else tags[0]
             i, j = idx_map[a], idx_map[b]
             mat[i, j] = mat[j, i] = float(row["importance"])
         th = _resolve_theme(theme if theme is not None else "grayscale", "sequential")
@@ -299,7 +420,7 @@ def plot_importance(
     elif style == "boxplot":
         sel = imp_df["term"].tolist()[::-1]
         data_boxes = [importance.predictions[t].to_numpy() for t in sel]
-        ax.boxplot(data_boxes, vert=False, labels=sel, **kwargs)
+        ax.boxplot(data_boxes, vert=False, tick_labels=sel, **kwargs)
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.set_xlabel("mid")
         ax.set_title("MID Effect Distribution")
@@ -316,6 +437,7 @@ def plot_breakdown(
     ax=None,
     **kwargs,
 ):
+    """Plot Prediction Breakdowns."""
     style = utils.match_arg(style, ["waterfall", "barplot"])
     brk_df = breakdown.breakdown.copy()
     others_val = 0.0
@@ -370,6 +492,7 @@ def plot_conditional(
     ax=None,
     **kwargs,
 ):
+    """Plot Conditional Expectations."""
     style = utils.match_arg(style, ["ice", "centered"])
     variable = conditional.variable
     obs_df = conditional.observed.copy()
@@ -402,7 +525,6 @@ def plot_conditional(
     color = kwargs.pop("color", "#2B5C8F")
     for _, grp in con_df.groupby(".id", sort=False):
         ax.plot(grp[variable], grp[yvar], color=color, alpha=alpha, linewidth=1.0, **kwargs)
-    # PD average curve
     pd_curve = con_df.groupby(variable, as_index=False)[yvar].mean()
     ax.plot(pd_curve[variable], pd_curve[yvar], color="#D64550", linewidth=2.2, label="mean (PDP)")
     if points:
@@ -421,7 +543,7 @@ def plot_sensitivity(
     ax=None,
     **kwargs,
 ):
-    """Plot HOFD sensitivity indices (SU structural + SC correlative)."""
+    """Plot Sensitivity Indices."""
     df = sensitivity.sensitivity.copy()
     if max_nterms is not None:
         df = df.head(max_nterms)
@@ -449,7 +571,7 @@ def plot_midlist(
     ax=None,
     **kwargs,
 ):
-    """Compare a MIDList of models or post-hoc objects using Matplotlib."""
+    """Compare MID Collection Objects."""
     from .api import MIDRegressor, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
     if len(midlist) == 0:
         raise ValueError("MIDList is empty.")
@@ -463,7 +585,7 @@ def plot_midlist(
         if ":" in term:
             fig, axes = plt.subplots(1, len(midlist), figsize=(5.2 * len(midlist), 4.0), squeeze=False)
             for idx, (lbl, model) in enumerate(zip(midlist.labels, midlist.items)):
-                plot_effect(model, term=term, ax=axes[0, idx], **kwargs)
+                _plot_single_effect_mpl(model, term=term, ax=axes[0, idx], **kwargs)
                 axes[0, idx].set_title(f"{lbl}: {term}")
             return axes
         ax = _get_ax(ax)
@@ -485,8 +607,9 @@ def plot_midlist(
             sub = src[["term", val_col]].rename(columns={val_col: lbl})
             dfs.append(sub.set_index("term"))
         merged = pd.concat(dfs, axis=1).fillna(0.0)
+        order = merged.mean(axis=1).sort_values(ascending=True).index
         ax = _get_ax(ax)
-        merged.iloc[::-1].plot(kind="barh", ax=ax, color=cols, **kwargs)
+        merged.loc[order].plot(kind="barh", ax=ax, color=cols, **kwargs)
         ax.set_xlabel(val_col)
         ax.set_title("Comparison Across Collection")
         return ax
@@ -494,8 +617,9 @@ def plot_midlist(
     if isinstance(first, MIDBreakdown):
         dfs = [obj.breakdown.set_index("term")[["mid"]].rename(columns={"mid": lbl}) for lbl, obj in zip(midlist.labels, midlist.items)]
         merged = pd.concat(dfs, axis=1).fillna(0.0)
+        order = merged.abs().max(axis=1).sort_values(ascending=True).index
         ax = _get_ax(ax)
-        merged.iloc[::-1].plot(kind="barh", ax=ax, color=cols, **kwargs)
+        merged.loc[order].plot(kind="barh", ax=ax, color=cols, **kwargs)
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.set_xlabel("mid")
         ax.set_title("Breakdown Comparison")
@@ -531,7 +655,7 @@ def _safe_geom(geom_class, mapping=None, data=None, extra_args=None, **kwargs):
     return geom_class(mapping=mapping, data=data, **safe_kwargs)
 
 
-def plotnine_effect(
+def _plotnine_single_effect(
     estimator: MIDRegressor | MIDExplainer,
     term: str,
     style: Literal["effect", "data"] = "effect",
@@ -544,8 +668,6 @@ def plotnine_effect(
     lumped: bool = True,
     **kwargs,
 ):
-    _require_plotnine()
-    style = utils.match_arg(style, ["effect", "data"])
     tags = term.split(":")
     lumped = lumped and not main_effects
     if style == "data":
@@ -567,7 +689,7 @@ def plotnine_effect(
         }).assign(mid=lambda d: estimator.effect(term=term, x=d))
         if intercept:
             df["mid"] += estimator.intercept_
-        p = p9.ggplot(data=df, mapping=p9.aes(x=term, y="mid"))
+        p = p9.ggplot(data=df, mapping=p9.aes(x=term, y="mid")) + p9.labs(x=term, y="mid", title=term)
         if style == "effect":
             if ety == "linear":
                 p = p + _safe_geom(p9.geom_line, **kwargs)
@@ -609,8 +731,12 @@ def plotnine_effect(
             grid_df["mid"] += estimator.intercept_
         if main_effects:
             grid_df["mid"] += estimator.effect(term=xtag, x=grid_df) + estimator.effect(term=ytag, x=grid_df)
-        p = p9.ggplot(grid_df, p9.aes(x=xtag, y=ytag, fill="mid")) + _safe_geom(p9.geom_raster, **kwargs)
-        p = p + ct.scale_fill_theme(theme if theme is not None else "azurerose")
+        p = (
+            p9.ggplot(grid_df, p9.aes(x=xtag, y=ytag, fill="mid"))
+            + _safe_geom(p9.geom_raster, **kwargs)
+            + ct.scale_fill_theme(theme if theme is not None else "azurerose")
+            + p9.labs(x=xtag, y=ytag, fill="mid", title=term)
+        )
         return p
 
     xjit = jitter[0] if xety == "factor" else 0
@@ -619,13 +745,53 @@ def plotnine_effect(
         data[xtag] = xenc.transform(data[xtag], lumped=lumped)
     if yety == "factor":
         data[ytag] = yenc.transform(data[ytag], lumped=lumped)
-    p = p9.ggplot(data, p9.aes(x=xtag, y=ytag)) + _safe_geom(
-        p9.geom_jitter, p9.aes(color="mid"), data=data, width=xjit, height=yjit, extra_args=["width", "height"], **kwargs
+    p = (
+        p9.ggplot(data, p9.aes(x=xtag, y=ytag))
+        + _safe_geom(p9.geom_jitter, p9.aes(color="mid"), data=data, width=xjit, height=yjit, extra_args=["width", "height"], **kwargs)
+        + p9.labs(x=xtag, y=ytag, color="mid", title=term)
     )
     return p + (ct.scale_color_theme(theme) if theme is not None else p9.scale_color_continuous())
 
 
+def plotnine_effect(
+    estimator: MIDRegressor | MIDExplainer,
+    terms: str | list[str] | None = None,
+    style: Literal["effect", "data"] = "effect",
+    theme: str | ct.colortheme | None = None,
+    intercept: bool = False,
+    main_effects: bool = False,
+    data: pd.DataFrame | None = None,
+    jitter: float | list[float] = 0.3,
+    resolution: int | tuple[int, int] = 100,
+    lumped: bool = True,
+    term: str | None = None,
+    **kwargs,
+):
+    """Plot MID Component Functions using plotnine."""
+    _require_plotnine()
+    style = utils.match_arg(style, ["effect", "data"])
+    term_list = _resolve_plot_terms(estimator, terms=terms, term=term)
+    plots = [
+        _plotnine_single_effect(
+            estimator=estimator,
+            term=t,
+            style=style,
+            theme=theme,
+            intercept=intercept,
+            main_effects=main_effects,
+            data=data,
+            jitter=jitter,
+            resolution=resolution,
+            lumped=lumped,
+            **kwargs,
+        )
+        for t in term_list
+    ]
+    return plots[0] if len(plots) == 1 else plots
+
+
 def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap"] = "barplot", theme=None, terms=None, max_nterms=30, **kwargs):
+    """Plot Term and Variable Importance using plotnine."""
     _require_plotnine()
     imp_df = importance.importance.copy()
     if terms is not None:
@@ -633,11 +799,19 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
     if style != "heatmap" and max_nterms is not None:
         imp_df = imp_df.head(max_nterms)
     if style == "barplot":
-        p = p9.ggplot(imp_df, p9.aes(x="term", y="importance")) + _safe_geom(p9.geom_col, **kwargs) + p9.coord_flip() + p9.labs(x="")
+        imp_df["term"] = pd.Categorical(imp_df["term"], categories=imp_df["term"].iloc[::-1], ordered=True)
+        p = (
+            p9.ggplot(imp_df, p9.aes(x="term", y="importance"))
+            + _safe_geom(p9.geom_col, **kwargs)
+            + p9.coord_flip()
+            + p9.labs(x="", y=f"importance ({importance.measure})", title="MID Importance")
+        )
         if theme is not None:
             t_obj = ct.colortheme(theme)
             p = p + p9.aes(fill="order" if t_obj.theme_type == "qualitative" else "importance") + ct.scale_fill_theme(t_obj)
         return p
+
+    vars_u = _sorted_heatmap_vars(imp_df)
     split_terms = imp_df["term"].str.split(":", expand=True)
     if split_terms.shape[1] == 1:
         split_terms[1] = split_terms[0]
@@ -646,15 +820,28 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
     df1 = pd.DataFrame({"x": split_terms[0], "y": split_terms[1], "importance": imp_df["importance"]})
     df2 = pd.DataFrame({"x": split_terms[1], "y": split_terms[0], "importance": imp_df["importance"]})
     df = pd.concat([df1, df2]).drop_duplicates(ignore_index=True)
-    return p9.ggplot(df, p9.aes(x="x", y="y", fill="importance")) + _safe_geom(p9.geom_tile, **kwargs) + ct.scale_fill_theme(theme or "grayscale")
+    df["x"] = pd.Categorical(df["x"], categories=vars_u, ordered=True)
+    df["y"] = pd.Categorical(df["y"], categories=vars_u[::-1], ordered=True)
+    return (
+        p9.ggplot(df, p9.aes(x="x", y="y", fill="importance"))
+        + _safe_geom(p9.geom_tile, **kwargs)
+        + ct.scale_fill_theme(theme or "grayscale")
+        + p9.labs(x="", y="", fill="importance", title="MID Importance Matrix")
+    )
 
 
 def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "barplot"] = "waterfall", theme=None, **kwargs):
+    """Plot Prediction Breakdowns using plotnine."""
     _require_plotnine()
     brk_df = breakdown.breakdown.copy()
-    brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1])
+    brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
     if style == "barplot":
-        return p9.ggplot(brk_df, p9.aes(x="term", y="mid")) + _safe_geom(p9.geom_col, **kwargs) + p9.coord_flip()
+        return (
+            p9.ggplot(brk_df, p9.aes(x="term", y="mid"))
+            + _safe_geom(p9.geom_col, **kwargs)
+            + p9.coord_flip()
+            + p9.labs(x="", y="mid", title="MID Breakdown")
+        )
     intercept = breakdown.intercept
     cs = np.cumsum(np.r_[intercept, brk_df["mid"]])
     brk_df["xmin"], brk_df["xmax"] = cs[:-1], cs[1:]
@@ -664,29 +851,48 @@ def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "bar
         p9.ggplot(brk_df, p9.aes(y="term"))
         + _safe_geom(p9.geom_vline, xintercept=intercept, size=0.5)
         + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax"), **kwargs)
+        + p9.labs(x="yhat (link)", y="", title=f"Breakdown (pred={breakdown.prediction:.4g})")
     )
 
 
 def plotnine_conditional(conditional: MIDConditional, **kwargs):
+    """Plot Conditional Expectations using plotnine."""
     _require_plotnine()
     return (
         p9.ggplot(conditional.conditional, p9.aes(x=conditional.variable, y="yhat", group=".id"))
         + _safe_geom(p9.geom_line, alpha=0.35, **kwargs)
+        + p9.labs(x=conditional.variable, y="yhat", title=f"Conditional Expectation: {conditional.variable}")
     )
 
 
 def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
+    """Plot Sensitivity Indices using plotnine."""
     _require_plotnine()
-    df = sensitivity.sensitivity.melt(id_vars=["term", "order"], value_vars=["SU", "SC"], var_name="component", value_name="index")
-    return p9.ggplot(df, p9.aes(x="term", y="index", fill="component")) + _safe_geom(p9.geom_col, **kwargs) + p9.coord_flip() + ct.scale_fill_theme(theme or "ukiyoe")
+    s_df = sensitivity.sensitivity.copy()
+    order_cats = s_df["term"].iloc[::-1].tolist()
+    df = s_df.melt(id_vars=["term", "order"], value_vars=["SU", "SC"], var_name="component", value_name="index")
+    df["term"] = pd.Categorical(df["term"], categories=order_cats, ordered=True)
+    return (
+        p9.ggplot(df, p9.aes(x="term", y="index", fill="component"))
+        + _safe_geom(p9.geom_col, **kwargs)
+        + p9.coord_flip()
+        + ct.scale_fill_theme(theme or "ukiyoe")
+        + p9.labs(x="", y="Sensitivity Index (S = SU + SC)", fill="component", title="HOFD Sensitivity Indices")
+    )
 
 
 def plotnine_midlist(midlist: MIDList, term: str | None = None, theme=None, **kwargs):
+    """Compare MID Collection Objects using plotnine."""
     _require_plotnine()
     from .api import MIDRegressor
     if len(midlist) > 0 and isinstance(midlist[0], MIDRegressor):
         term = term or midlist[0].terms()[0]
         dfs = [m.main_effects(term).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items)]
         df = pd.concat(dfs, ignore_index=True)
-        return p9.ggplot(df, p9.aes(x=term, y="mid", color="model")) + _safe_geom(p9.geom_line, **kwargs) + ct.scale_color_theme(theme or "ukiyoe")
+        return (
+            p9.ggplot(df, p9.aes(x=term, y="mid", color="model"))
+            + _safe_geom(p9.geom_line, **kwargs)
+            + ct.scale_color_theme(theme or "ukiyoe")
+            + p9.labs(x=term, y="mid", color="model", title=f"Model Comparison: {term}")
+        )
     raise TypeError("plotnine_midlist currently supports MIDList of MIDRegressor.")

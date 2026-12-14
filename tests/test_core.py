@@ -1,5 +1,7 @@
 # tests/test_core.py
 
+import contextlib
+import io
 import unittest
 import numpy as np
 import pandas as pd
@@ -16,6 +18,9 @@ from midlearn import (
     MIDConditional,
     MIDSensitivity,
     MIDList,
+    NumericEncoder,
+    FactorEncoder,
+    make_encoder,
     LinkFunction,
     colortheme,
     color_theme,
@@ -142,6 +147,45 @@ class TestMidlearnNative(unittest.TestCase):
         ax7 = brks.plot()
         for a in (ax1, ax2, ax3, ax4, ax5, ax6, ax7):
             self.assertIsNotNone(a)
+        plt.close("all")
+
+    def test_multi_term_plot_encoders_verbose_and_heatmap_sort(self):
+        # 1. Custom encoders + verbose=1
+        enc_x1 = make_encoder(self.X["x1"], "x1", k=5, split="uniform")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            reg = MIDRegressor(
+                params_main=8,
+                params_inter=6,
+                interactions=True,
+                encoders={"x1": enc_x1},
+                verbose=1,
+            ).fit(self.X, self.y)
+        out = buf.getvalue()
+        self.assertIn("[MIDRegressor]", out)
+        self.assertEqual(reg._encoder("x1", order=1).n_params, enc_x1.n_params)
+
+        # 2. Default terms=None plots all main effects in multi-panel grid
+        axes_all = reg.plot()
+        self.assertIsInstance(axes_all, np.ndarray)
+        self.assertEqual(len(axes_all), 3)
+
+        # 3. Explicit terms list
+        axes_sub = reg.plot(terms=["x1", "x2"])
+        self.assertIsInstance(axes_sub, np.ndarray)
+        self.assertEqual(len(axes_sub), 2)
+
+        # 4. Heatmap importance axes sorted by descending total importance
+        imp = reg.importance()
+        ax_hm = imp.plot(style="heatmap")
+        xtick_labels = [t.get_text() for t in ax_hm.get_xticklabels()]
+        # Main-effect order in imp.importance (excluding interactions)
+        main_imp = (
+            imp.importance[imp.importance["order"] == 1]
+            .sort_values("importance", ascending=False)["term"]
+            .tolist()
+        )
+        self.assertEqual(xtick_labels, main_imp)
         plt.close("all")
 
     def test_colortheme_020_and_options(self):

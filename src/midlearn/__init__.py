@@ -8,6 +8,7 @@ except PackageNotFoundError:
     __version__ = "0.2.0-dev"
 
 from ._core.link import LinkFunction
+from ._core.encoding import NumericEncoder, FactorEncoder, make_encoder
 from .options import get_option, set_option, reset_options, config_context
 from .api import (
     MIDRegressor,
@@ -38,6 +39,9 @@ from .shapley import MIDShapley, plot_shapley
 
 __all__ = [
     "LinkFunction",
+    "NumericEncoder",
+    "FactorEncoder",
+    "make_encoder",
     "get_option",
     "set_option",
     "reset_options",

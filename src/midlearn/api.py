@@ -1,7 +1,7 @@
 # src/midlearn/api.py
 
 from __future__ import annotations
-from typing import Literal, Any, Callable, Sequence
+from typing import Literal, Any, Sequence
 import warnings
 
 import numpy as np
@@ -70,7 +70,43 @@ def _to_dataframe(X, feature_names: list[str] | None = None) -> pd.DataFrame:
 
 
 class MIDRegressor(BaseEstimator, RegressorMixin):
-    """Stand-alone Maximum Interpretation Decomposition (MID) regressor."""
+    """Maximum Interpretation Decomposition (MID) regressor.
+
+    Parameters
+    ----------
+    params_main : int or None, default=None
+        Maximum number of knots or levels for main effects.
+    params_inter : int or None, default=None
+        Maximum number of knots or levels for two-way interactions.
+    penalty : float, default=0.0
+        Smoothing regularization penalty (lambda).
+    link : str, LinkFunction, or None, default=None
+        Link function name (``'identity'``, ``'logit'``, ``'probit'``, ``'log'``,
+        ``'log1p'``, ``'sqrt'``, ``'inverse'``) or a custom :class:`LinkFunction`.
+    kernel_type : int or tuple of (int, int), default=1
+        Encoding type for numeric features: ``1`` for piecewise linear, ``0`` for step function.
+    model_terms : list of str, str, or None, default=None
+        Explicit term labels or formula expression to include in the model.
+    interactions : bool, default=False
+        Whether to automatically include all pairwise two-way interactions.
+    split : {'quantile', 'uniform'} or None, default=None
+        Knot/bin splitting strategy for numeric features. Defaults to global option.
+    centering : {'orthogonal', 'nodal'} or None, default=None
+        Centering constraint strategy for interactions. Defaults to global option.
+    lump : {'none', 'rank', 'order', 'auto'}, default='none'
+        Level lumping strategy for high-cardinality categorical features.
+    mode : int, default=1
+        Constraint handling mode: ``1`` for penalty method, ``2`` for nullspace reduction.
+    method : {'auto', 'cholesky', 'qr', 'svd'}, default='auto'
+        Linear solver method.
+    encoders : dict or None, default=None
+        Optional pre-built encoders mapping feature names to
+        :class:`NumericEncoder` or :class:`FactorEncoder` instances.
+    feature_names : list of str or None, default=None
+        Feature names to assign when ``X`` is a NumPy array without column names.
+    verbose : int, default=0
+        Verbosity level (scikit-learn style: ``0`` silent, ``>=1`` progress messages).
+    """
 
     def __init__(
         self,
@@ -86,6 +122,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
         verbose: int = 0,
     ):
@@ -101,6 +138,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self.lump = lump
         self.mode = mode
         self.method = method
+        self.encoders = encoders
         self.feature_names = feature_names
         self.verbose = verbose
 
@@ -113,6 +151,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return k, k
 
     def fit(self, X, y, sample_weight=None) -> MIDRegressor:
+        """Fit the MID model to predictors ``X`` and target ``y``."""
         X_df = _to_dataframe(X, feature_names=self.feature_names)
         y_arr = np.asarray(y, dtype=float)
         if y_arr.ndim == 2 and y_arr.shape[1] == 1:
@@ -140,34 +179,49 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             interactions=self.interactions,
         )
 
+        if self.verbose >= 1:
+            print(
+                f"[{self.__class__.__name__}] Fitting {len(self.terms_)} terms on "
+                f"{len(X_df)} samples (centering='{centering_eff}', mode={self.mode}, method='{self.method}')..."
+            )
+
         k_main_type, k_inter_type = self._parse_kernel_type()
         used_main = {t for t in self.terms_ if ":" not in t}
         used_inter = {tag for t in self.terms_ if ":" in t for tag in t.split(":")}
+        custom_enc = self.encoders or {}
 
         self.main_encoders_: dict[str, NumericEncoder | FactorEncoder] = {}
         self.inter_encoders_: dict[str, NumericEncoder | FactorEncoder] = {}
 
         for col in self.feature_names_in_:
             if col in used_main or col in used_inter:
-                self.main_encoders_[col] = make_encoder(
-                    X_df[col],
-                    name=col,
-                    k=self.params_main,
-                    kernel_type=k_main_type,
-                    split=split_eff,
-                    lump=self.lump,
-                    weights=w_arr,
-                )
+                if col in custom_enc:
+                    self.main_encoders_[col] = custom_enc[col]
+                else:
+                    self.main_encoders_[col] = make_encoder(
+                        X_df[col],
+                        name=col,
+                        k=self.params_main,
+                        kernel_type=k_main_type,
+                        split=split_eff,
+                        lump=self.lump,
+                        weights=w_arr,
+                    )
             if col in used_inter:
-                self.inter_encoders_[col] = make_encoder(
-                    X_df[col],
-                    name=col,
-                    k=self.params_inter if self.params_inter is not None else 10,
-                    kernel_type=k_inter_type,
-                    split=split_eff,
-                    lump=self.lump,
-                    weights=w_arr,
-                )
+                if col in custom_enc and col not in used_main:
+                    self.inter_encoders_[col] = custom_enc[col]
+                elif f"{col}:inter" in custom_enc:
+                    self.inter_encoders_[col] = custom_enc[f"{col}:inter"]
+                else:
+                    self.inter_encoders_[col] = make_encoder(
+                        X_df[col],
+                        name=col,
+                        k=self.params_inter if self.params_inter is not None else 10,
+                        kernel_type=k_inter_type,
+                        split=split_eff,
+                        lump=self.lump,
+                        weights=w_arr,
+                    )
 
         blocks = build_design_blocks(
             terms=self.terms_,
@@ -218,6 +272,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             ss_res_resp = float(np.sum(w_arr[:, None] * (y_arr - self.fitted_values_) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_arr - self.fitted_values_) ** 2))
             ratio_resp = ss_res_resp / ss_tot_resp if ss_tot_resp > 0 else 0.0
             self.ratio_ = {"working": ratio_work, "response": ratio_resp}
+
+        if self.verbose >= 1:
+            r_msg = f"{ratio_work:.4f}" if isinstance(self.ratio_, float) else f"working={ratio_work:.4f}"
+            print(f"[{self.__class__.__name__}] Done (uninterpreted_ratio={r_msg}).")
 
         self.is_fitted_ = True
         return self
@@ -274,11 +332,11 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         raise ValueError(f"Invalid output_type '{output_type}'.")
 
     def predict(self, X) -> np.ndarray:
-        """Predict target values for new data X using the fitted MID model."""
+        """Predict target values for new data ``X``."""
         return self._predict_internal(X, output_type="response")
 
     def predict_terms(self, X, terms: list[str] | None = None, target: int | None = None) -> np.ndarray:
-        """Predict the contribution of each term in link space for new data X."""
+        """Predict the contribution of each term in link space for new data ``X``."""
         return self._predict_internal(X, output_type="terms", terms=terms, target=target)
 
     def effect(
@@ -337,6 +395,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return self.main_encoders_[tag] if order == 1 else self.inter_encoders_[tag]
 
     def terms(self, main_effects: bool = True, interactions: bool = True) -> list[str]:
+        """Return fitted term labels filtered by order."""
         check_is_fitted(self)
         out = []
         for t in self.terms_:
@@ -346,6 +405,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return out
 
     def main_effects(self, term: str, target: int | None = None) -> pd.DataFrame:
+        """Extract the evaluated main-effect table for ``term``."""
         check_is_fitted(self)
         enc = self.main_encoders_[term]
         df = enc.frame.copy()
@@ -358,6 +418,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return df
 
     def interactions(self, term: str, target: int | None = None) -> pd.DataFrame:
+        """Extract the evaluated two-way interaction grid for ``term``."""
         check_is_fitted(self)
         xtag, ytag = term.split(":")
         xfrm = self.inter_encoders_[xtag].frame
@@ -377,6 +438,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return df
 
     def summary(self, max_terms: int = 10) -> str:
+        """Return a concise text summary of the fitted MID model."""
         check_is_fitted(self)
         r = self.ratio_
         ratio_str = f"{r:.4f}" if isinstance(r, float) else f"working={r['working']:.4f}, response={r['response']:.4f}"
@@ -447,9 +509,11 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return self.ratio_
 
     def importance(self, data: pd.DataFrame | None = None, **kwargs) -> MIDImportance:
+        """Compute term or variable importance (:class:`MIDImportance`)."""
         return MIDImportance(estimator=self, data=data, **kwargs)
 
     def breakdown(self, data: pd.DataFrame | None = None, **kwargs) -> MIDBreakdown | MIDList:
+        """Compute local prediction breakdown(s) (:class:`MIDBreakdown` or :class:`MIDList`)."""
         rows = kwargs.pop("rows", None)
         if rows is not None and not isinstance(rows, (int, np.integer)):
             by = kwargs.pop("by", "term")
@@ -459,26 +523,41 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return MIDBreakdown(estimator=self, data=data, **kwargs)
 
     def conditional(self, variable: str, **kwargs) -> MIDConditional:
+        """Compute Individual Conditional Expectations (:class:`MIDConditional`)."""
         return MIDConditional(estimator=self, variable=variable, **kwargs)
 
     def sensitivity(self, data: pd.DataFrame | None = None, **kwargs) -> MIDSensitivity:
+        """Compute HOFD generalized sensitivity indices (:class:`MIDSensitivity`)."""
         return MIDSensitivity(estimator=self, data=data, **kwargs)
 
     def shapley(self, data: pd.DataFrame):
+        """Compute MID-derived Shapley values (:class:`MIDShapley`)."""
         from . import shapley
         return shapley.MIDShapley(estimator=self, data=data)
 
-    def plot(self, *args, **kwargs):
+    def plot(self, terms: str | list[str] | None = None, **kwargs):
+        """Plot MID component functions with Matplotlib."""
         from . import plotting
-        return plotting.plot_effect(self, *args, **kwargs)
+        return plotting.plot_effect(self, terms=terms, **kwargs)
 
-    def plotnine(self, *args, **kwargs):
+    def plotnine(self, terms: str | list[str] | None = None, **kwargs):
+        """Plot MID component functions with plotnine."""
         from . import plotting
-        return plotting.plotnine_effect(self, *args, **kwargs)
+        return plotting.plotnine_effect(self, terms=terms, **kwargs)
 
 
 class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
-    """Surrogate Maximum Interpretation Decomposition explainer."""
+    """Surrogate Maximum Interpretation Decomposition explainer.
+
+    Parameters
+    ----------
+    estimator : estimator or callable
+        Fitted black-box model (scikit-learn compatible or plain ``Callable``).
+    target_classes : str, list of str, or None, default=None
+        Target class label(s) when explaining a classifier.
+    params_main, params_inter, penalty, link, kernel_type, model_terms, interactions, split, centering, lump, mode, method, encoders, feature_names, verbose
+        Passed to :class:`MIDRegressor`.
+    """
 
     def __init__(
         self,
@@ -496,6 +575,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
         verbose: int = 0,
     ):
@@ -519,6 +599,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
             lump=lump,
             mode=mode,
             method=method,
+            encoders=encoders,
             feature_names=feature_names,
             verbose=verbose,
         )
@@ -545,9 +626,10 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         return np.asarray(self.estimator.predict(X), dtype=float)
 
     def fit(self, X, y=None, sample_weight=None) -> MIDExplainer:
+        """Fit the surrogate MID model to predictions from ``estimator``."""
         if y is None:
-            if self.verbose > 0:
-                print("Generating predictions from the estimator...")
+            if self.verbose >= 1:
+                print(f"[{self.__class__.__name__}] Generating target predictions from estimator...")
             y = self._predict_y_estimator(X)
         if self.link == "auto":
             self.link = "logit" if is_classifier(self.estimator) else "identity"
@@ -556,6 +638,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         return self
 
     def fidelity_score(self, X, y=None, sample_weight=None) -> float:
+        """Compute R-squared fidelity between the black-box estimator and surrogate."""
         check_is_fitted(self)
         if y is None:
             y = self._predict_y_estimator(X)
@@ -563,7 +646,21 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
 
 
 class MIDImportance:
-    """MID Importance."""
+    """Term and Variable Importance.
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    data : pandas.DataFrame or None, default=None
+        Evaluation data. Uses training data if ``None``.
+    measure : {'rmse', 'mae', 'variance'}, default='rmse'
+        Importance aggregation metric.
+    by : {'term', 'variable'}, default='term'
+        Aggregate by model term or by individual variable.
+    target : int, default=0
+        Target output index for multi-output models.
+    """
 
     def __init__(
         self,
@@ -632,7 +729,21 @@ class MIDImportance:
 
 
 class MIDBreakdown:
-    """MID Breakdown for a single prediction."""
+    """Prediction Breakdowns.
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    data : pandas.DataFrame or None, default=None
+        Evaluation data. Uses training data if ``None``.
+    row : int or None, default=None
+        0-based row index to explain. Defaults to ``0``.
+    by : {'term', 'variable'}, default='term'
+        Decompose by model term or by individual variable.
+    target : int, default=0
+        Target output index for multi-output models.
+    """
 
     def __init__(
         self,
@@ -689,7 +800,25 @@ class MIDBreakdown:
 
 
 class MIDConditional:
-    """MID Individual Conditional Expectations (ICE)."""
+    """Conditional Expectations.
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    variable : str
+        Feature name for ICE evaluation.
+    pred_type : {'response', 'link'}, default='response'
+        Prediction scale.
+    data : pandas.DataFrame or None, default=None
+        Evaluation data. Uses training data if ``None``.
+    n_points : int, default=25
+        Number of grid points for numeric features.
+    keep_effects : bool, default=True
+        Whether to store term-level ICE contributions.
+    target : int, default=0
+        Target output index for multi-output models.
+    """
 
     def __init__(
         self,
@@ -767,7 +896,21 @@ class MIDConditional:
 
 
 class MIDSensitivity:
-    """HOFD Generalized Sensitivity Indices (S = SU + SC) for MID models."""
+    """Sensitivity Indices.
+
+    Computes HOFD generalized sensitivity indices (``S = SU + SC``).
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    data : pandas.DataFrame or None, default=None
+        Evaluation data. Uses training data if ``None``.
+    by : {'term', 'variable'}, default='term'
+        Aggregate by model term or by individual variable.
+    target : int, default=0
+        Target output index for multi-output models.
+    """
 
     def __init__(
         self,
@@ -799,7 +942,6 @@ class MIDSensitivity:
             orders = [len(t.split(":")) for t in terms]
 
         M = df_eval.to_numpy(dtype=float)
-        # Weighted centering of each component
         means = w @ M
         M_c = M - means[None, :]
         eta_c = M_c.sum(axis=1)
@@ -810,7 +952,6 @@ class MIDSensitivity:
             sc = np.zeros(M_c.shape[1], dtype=float)
             s = np.zeros(M_c.shape[1], dtype=float)
         else:
-            # Covariance matrix among components
             cov = (M_c * w[:, None]).T @ M_c
             var_k = np.diag(cov)
             cov_total_k = cov.sum(axis=1)
@@ -843,7 +984,15 @@ class MIDSensitivity:
 
 
 class MIDList(Sequence):
-    """Collection container for multiple MID models or post-hoc evaluation objects (midlist)."""
+    """Collection container for multiple MID objects.
+
+    Parameters
+    ----------
+    items : sequence or dict
+        MID models or post-hoc evaluation objects to bundle.
+    labels : list of str or None, default=None
+        Optional labels when ``items`` is a sequence.
+    """
 
     def __init__(self, items: Sequence[Any] | dict[str, Any], labels: list[str] | None = None):
         if isinstance(items, dict):

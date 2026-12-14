@@ -58,6 +58,9 @@ Utilities & Options
    :toctree: pythonapi/
 
    LinkFunction
+   NumericEncoder
+   FactorEncoder
+   make_encoder
    get_option
    set_option
    reset_options
