@@ -1,0 +1,6 @@
+﻿midlearn.reset\_options
+=======================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: reset_options

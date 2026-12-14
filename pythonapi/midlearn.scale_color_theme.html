@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>midlearn.scale_color_theme &mdash; midlearn 0.1.6 documentation</title>
+  <title>midlearn.scale_color_theme &mdash; midlearn 0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -15,7 +15,7 @@
     <link rel="shortcut icon" href="../_static/logo.svg"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6e0256f3"></script>
+      <script src="../_static/documentation_options.js?v=938c9ccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/custom.js?v=71f91e34"></script>
@@ -23,7 +23,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="midlearn.scale_colour_theme" href="midlearn.scale_colour_theme.html" />
-    <link rel="prev" title="midlearn.color_theme" href="midlearn.color_theme.html" /> 
+    <link rel="prev" title="midlearn.colortheme" href="midlearn.colortheme.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -51,10 +51,10 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick-start.html">Quick Start</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">Python API</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../api.html#scikit-learn-api">Scikit-learn API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation">Model Interpretation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation-collections">Model Interpretation &amp; Collections</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#plotting">Plotting</a></li>
 <li class="toctree-l2 current"><a class="reference internal" href="../api.html#color-themes">Color Themes</a><ul class="current">
-<li class="toctree-l3"><a class="reference internal" href="midlearn.color_theme.html">midlearn.color_theme</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.colortheme.html">midlearn.colortheme</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">midlearn.scale_color_theme</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#midlearn.scale_color_theme"><code class="docutils literal notranslate"><span class="pre">scale_color_theme()</span></code></a></li>
 </ul>
@@ -63,6 +63,7 @@
 <li class="toctree-l3"><a class="reference internal" href="midlearn.scale_fill_theme.html">midlearn.scale_fill_theme</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#utilities-options">Utilities &amp; Options</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
@@ -98,36 +99,8 @@
 <h1>midlearn.scale_color_theme<a class="headerlink" href="#midlearn-scale-color-theme" title="Link to this heading"></a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="midlearn.scale_color_theme">
-<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">scale_color_theme</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="midlearn.color_theme.html#midlearn.color_theme" title="midlearn.plotting_theme.color_theme"><span class="pre">color_theme</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">midpoint</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">scale_color_theme_d</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">scale_color_theme_c</span></span></span><a class="reference internal" href="../_modules/midlearn/plotting_theme.html#scale_color_theme"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.scale_color_theme" title="Link to this definition"></a></dt>
-<dd><p>Scale for ‘color’ aesthetics of plotnine graphics.</p>
-<p>Generate either a discrete or continuous color scale depending on the theme type.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>theme</strong> (<em>str</em><em> or </em><em>list</em><em> of </em><em>str</em><em> or </em><a class="reference internal" href="midlearn.color_theme.html#midlearn.color_theme" title="midlearn.color_theme"><em>color_theme</em></a>) – The name of the theme (str), a list of custom colors (list[str]),
-or an existing color_theme object.</p></li>
-<li><p><strong>midpoint</strong> (<em>float</em><em>, </em><em>default 0</em>) – The value used as the center for the ‘diverging’ color scale.</p></li>
-<li><p><strong>**kwargs</strong> (<em>dict</em>) – Additional keyword arguments passed to the constructor of scales.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A plotnine color scale object based on the theme type.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>scale_color_theme_d or scale_color_theme_c</p>
-</dd>
-</dl>
-<div class="admonition seealso">
-<p class="admonition-title">See also</p>
-<dl class="simple">
-<dt><a class="reference internal" href="midlearn.scale_fill_theme.html#midlearn.scale_fill_theme" title="midlearn.scale_fill_theme"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_fill_theme</span></code></a></dt><dd><p>The corresponding scale function for the ‘fill’ aesthetic.</p>
-</dd>
-</dl>
-</div>
-<p class="rubric">Notes</p>
-<p>If the theme is ‘qualitative’, it returns <code class="xref py py-class docutils literal notranslate"><span class="pre">scale_color_theme_d</span></code>.
-Otherwise, it returns <code class="xref py py-class docutils literal notranslate"><span class="pre">scale_color_theme_c</span></code>.</p>
-</dd></dl>
+<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">scale_color_theme</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="midlearn.colortheme.html#midlearn.colortheme" title="midlearn.colortheme.colortheme"><span class="pre">colortheme</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">midpoint</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/colortheme.html#scale_color_theme"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.scale_color_theme" title="Link to this definition"></a></dt>
+<dd></dd></dl>
 
 </section>
 
@@ -135,7 +108,7 @@ Otherwise, it returns <code class="xref py py-class docutils literal notranslate
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="midlearn.color_theme.html" class="btn btn-neutral float-left" title="midlearn.color_theme" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="midlearn.colortheme.html" class="btn btn-neutral float-left" title="midlearn.colortheme" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="midlearn.scale_colour_theme.html" class="btn btn-neutral float-right" title="midlearn.scale_colour_theme" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

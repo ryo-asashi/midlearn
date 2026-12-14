@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>midlearn.MIDBreakdown &mdash; midlearn 0.1.6 documentation</title>
+  <title>midlearn.MIDBreakdown &mdash; midlearn 0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -15,7 +15,7 @@
     <link rel="shortcut icon" href="../_static/logo.svg"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6e0256f3"></script>
+      <script src="../_static/documentation_options.js?v=938c9ccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/custom.js?v=71f91e34"></script>
@@ -51,18 +51,21 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick-start.html">Quick Start</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">Python API</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../api.html#scikit-learn-api">Scikit-learn API</a></li>
-<li class="toctree-l2 current"><a class="reference internal" href="../api.html#model-interpretation">Model Interpretation</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../api.html#model-interpretation-collections">Model Interpretation &amp; Collections</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="midlearn.MIDImportance.html">midlearn.MIDImportance</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">midlearn.MIDBreakdown</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#midlearn.MIDBreakdown"><code class="docutils literal notranslate"><span class="pre">MIDBreakdown</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.MIDConditional.html">midlearn.MIDConditional</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.MIDSensitivity.html">midlearn.MIDSensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.MIDList.html">midlearn.MIDList</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.MIDShapley.html">midlearn.MIDShapley</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#plotting">Plotting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#color-themes">Color Themes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#utilities-options">Utilities &amp; Options</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
@@ -98,55 +101,27 @@
 <h1>midlearn.MIDBreakdown<a class="headerlink" href="#midlearn-midbreakdown" title="Link to this heading"></a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="midlearn.MIDBreakdown">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">MIDBreakdown</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estimator</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDRegressor.html#midlearn.MIDRegressor" title="midlearn.api.MIDRegressor"><span class="pre">MIDRegressor</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="midlearn.MIDExplainer.html#midlearn.MIDExplainer" title="midlearn.api.MIDExplainer"><span class="pre">MIDExplainer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/api.html#MIDBreakdown"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.MIDBreakdown" title="Link to this definition"></a></dt>
-<dd><p>MID Breakdown.</p>
-<p>This object is returned by the <cite>MIDRegressor.breakdown()</cite> method and provides
-a detailed breakdown of a single prediction.</p>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">MIDBreakdown</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estimator</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDRegressor.html#midlearn.MIDRegressor" title="midlearn.api.MIDRegressor"><span class="pre">MIDRegressor</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="midlearn.MIDExplainer.html#midlearn.MIDExplainer" title="midlearn.api.MIDExplainer"><span class="pre">MIDExplainer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'term'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'variable'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'term'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/api.html#MIDBreakdown"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.MIDBreakdown" title="Link to this definition"></a></dt>
+<dd><p>MID Breakdown for a single prediction.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="midlearn.MIDBreakdown.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estimator</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDRegressor.html#midlearn.MIDRegressor" title="midlearn.api.MIDRegressor"><span class="pre">MIDRegressor</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="midlearn.MIDExplainer.html#midlearn.MIDExplainer" title="midlearn.api.MIDExplainer"><span class="pre">MIDExplainer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/api.html#MIDBreakdown.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.MIDBreakdown.__init__" title="Link to this definition"></a></dt>
-<dd><p>Initialize the MIDBreakdown object.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>estimator</strong> (<a class="reference internal" href="midlearn.MIDRegressor.html#midlearn.MIDRegressor" title="midlearn.MIDRegressor"><em>MIDRegressor</em></a><em> or </em><a class="reference internal" href="midlearn.MIDExplainer.html#midlearn.MIDExplainer" title="midlearn.MIDExplainer"><em>MIDExplainer</em></a>) – The fitted MID model instance to use for the breakdown.</p></li>
-<li><p><strong>row</strong> (<em>int</em><em>, </em><em>optional</em>) – The specific row index (observation) in the data for which
-to create the breakdown. If None (the default), the breakdown for the
-first instance is calculated.</p></li>
-<li><p><strong>**kwargs</strong> (<em>dict</em>) – Additional keyword arguments passed to the <cite>midr::mid.breakdown()</cite> function in R.</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">estimator</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDRegressor.html#midlearn.MIDRegressor" title="midlearn.api.MIDRegressor"><span class="pre">MIDRegressor</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="midlearn.MIDExplainer.html#midlearn.MIDExplainer" title="midlearn.api.MIDExplainer"><span class="pre">MIDExplainer</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'term'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'variable'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'term'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/api.html#MIDBreakdown.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.MIDBreakdown.__init__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
 
 <p class="rubric">Methods</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#midlearn.MIDBreakdown.__init__" title="midlearn.MIDBreakdown.__init__"><code class="xref py py-obj docutils literal notranslate"><span class="pre">__init__</span></code></a>(estimator[, row])</p></td>
-<td><p>Initialize the MIDBreakdown object.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#midlearn.MIDBreakdown.__init__" title="midlearn.MIDBreakdown.__init__"><code class="xref py py-obj docutils literal notranslate"><span class="pre">__init__</span></code></a>(estimator[, data, row, by, target])</p></td>
+<td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot</span></code>([style, theme, terms, max_nterms, ...])</p></td>
-<td><p>Visualize the decomposition of a single prediction into contributions from each component term with plotnine.</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot</span></code>(*args, **kwargs)</p></td>
+<td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">terms</span></code>(**kwargs)</p></td>
-<td><p>Extract term labels from the fitted model.</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">plotnine</span></code>(*args, **kwargs)</p></td>
+<td><p></p></td>
 </tr>
-</tbody>
-</table>
-<p class="rubric">Attributes</p>
-<table class="autosummary longtable docutils align-default">
-<tbody>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">breakdown</span></code></p></td>
-<td><p>pd.DataFrame containing the breakdown of the prediction.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">data</span></code></p></td>
-<td><p>pd.DataFrame containing the predictor variable values used for the prediction.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">intercept</span></code></p></td>
-<td><p>The intercept of the MID model.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">prediction</span></code></p></td>
-<td><p>The predicted value from the MID model.</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">terms</span></code>()</p></td>
+<td><p></p></td>
 </tr>
 </tbody>
 </table>

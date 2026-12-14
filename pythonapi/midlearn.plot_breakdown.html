@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>midlearn.plot_breakdown &mdash; midlearn 0.1.6 documentation</title>
+  <title>midlearn.plot_breakdown &mdash; midlearn 0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -15,7 +15,7 @@
     <link rel="shortcut icon" href="../_static/logo.svg"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6e0256f3"></script>
+      <script src="../_static/documentation_options.js?v=938c9ccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/custom.js?v=71f91e34"></script>
@@ -51,19 +51,23 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick-start.html">Quick Start</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">Python API</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../api.html#scikit-learn-api">Scikit-learn API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation">Model Interpretation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation-collections">Model Interpretation &amp; Collections</a></li>
 <li class="toctree-l2 current"><a class="reference internal" href="../api.html#plotting">Plotting</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_effect.html">midlearn.plot_effect</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.persp.html">midlearn.persp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_importance.html">midlearn.plot_importance</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">midlearn.plot_breakdown</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#midlearn.plot_breakdown"><code class="docutils literal notranslate"><span class="pre">plot_breakdown()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_conditional.html">midlearn.plot_conditional</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_sensitivity.html">midlearn.plot_sensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_shapley.html">midlearn.plot_shapley</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#color-themes">Color Themes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#utilities-options">Utilities &amp; Options</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
@@ -99,40 +103,8 @@
 <h1>midlearn.plot_breakdown<a class="headerlink" href="#midlearn-plot-breakdown" title="Link to this heading"></a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="midlearn.plot_breakdown">
-<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_breakdown</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">breakdown</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDBreakdown.html#midlearn.MIDBreakdown" title="midlearn.MIDBreakdown"><span class="pre">MIDBreakdown</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'waterfall'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'barplot'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'waterfall'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pt.color_theme</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_nterms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">15</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">others</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'others'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">['%t=%v',</span> <span class="pre">'%t:%t']</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">format_args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/plotting.html#plot_breakdown"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_breakdown" title="Link to this definition"></a></dt>
-<dd><p>Visualize the decomposition of a single prediction into contributions from each component term with plotnine.
-This is a porting function for the R function <cite>midr::ggmid.mid.breakdown()</cite>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>breakdown</strong> (<a class="reference internal" href="midlearn.MIDBreakdown.html#midlearn.MIDBreakdown" title="midlearn.MIDBreakdown"><em>MIDBreakdown</em></a>) – A fitted <a class="reference internal" href="midlearn.MIDBreakdown.html#midlearn.MIDBreakdown" title="midlearn.MIDBreakdown"><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDBreakdown</span></code></a> object containing the term contributions for a specific data point.</p></li>
-<li><p><strong>style</strong> (<em>{'waterfall'</em><em>, </em><em>'barplot'}</em><em>, </em><em>default 'waterfall'</em>) – The plotting style.
-‘waterfall’ displays contributions as a cascading plot, showing how each term adds to the final prediction, starting from the intercept.
-‘barplot’ displays contributions as simple horizontal bars, relative to zero.</p></li>
-<li><p><strong>theme</strong> (<em>str</em><em> or </em><em>pt.color_theme</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – The color theme to use for the plot.</p></li>
-<li><p><strong>terms</strong> (<em>list</em><em>[</em><em>str</em><em>] or </em><em>None</em><em>, </em><em>default None</em>) – An explicit list of term names to display.
-If provided, only the terms in this list are plotted individually and
-all other contributions are aggregated into a single category defined by <cite>others</cite>.</p></li>
-<li><p><strong>max_nterms</strong> (<em>int</em><em> or </em><em>None</em><em>, </em><em>default 15</em>) – The maximum number of terms to display. Terms beyond this limit are
-grouped into a single ‘others’ category. If None, all terms are displayed.</p></li>
-<li><p><strong>others</strong> (<em>str</em><em>, </em><em>default 'others'</em>) – The label used for the grouped category when the number of terms exceeds <cite>max_nterms</cite>.</p></li>
-<li><p><strong>pattern</strong> (<em>list</em><em> of </em><em>str</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – A list of one or two format strings for axis labels.
-The first element is used for main effects (default: “%t=%v”).
-The second element is used for interactions (default: “%t:%t”).
-Use “%t” for the term name and “%v” for its formatted value.</p></li>
-<li><p><strong>format_args</strong> (<em>dict</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – A dictionary of additional arguments for formatting values (e.g., {‘digits’: 3}).
-Common-and currently possible-keys include ‘digits’ for decimal precision.</p></li>
-<li><p><strong>**kwargs</strong> (<em>dict</em>) – Additional keyword arguments passed to the main layer of the plot.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A plotnine object representing the breakdown visualization.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>plotnine.ggplot.ggplot</p>
-</dd>
-</dl>
-</dd></dl>
+<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_breakdown</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">breakdown</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDBreakdown.html#midlearn.MIDBreakdown" title="midlearn.MIDBreakdown"><span class="pre">MIDBreakdown</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'waterfall'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'barplot'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'waterfall'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ct.colortheme</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_nterms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">15</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">others</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'others'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/plotting.html#plot_breakdown"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_breakdown" title="Link to this definition"></a></dt>
+<dd></dd></dl>
 
 </section>
 

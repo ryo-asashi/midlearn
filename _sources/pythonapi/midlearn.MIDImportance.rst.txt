@@ -15,18 +15,11 @@
    
       ~MIDImportance.__init__
       ~MIDImportance.plot
+      ~MIDImportance.plotnine
       ~MIDImportance.terms
    
    
 
    
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~MIDImportance.importance
-      ~MIDImportance.measure
-      ~MIDImportance.predictions
    
    

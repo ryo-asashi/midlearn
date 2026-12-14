@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>midlearn.plot_shapley &mdash; midlearn 0.1.6 documentation</title>
+  <title>midlearn.plot_shapley &mdash; midlearn 0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -15,15 +15,15 @@
     <link rel="shortcut icon" href="../_static/logo.svg"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6e0256f3"></script>
+      <script src="../_static/documentation_options.js?v=938c9ccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/custom.js?v=71f91e34"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="midlearn.color_theme" href="midlearn.color_theme.html" />
-    <link rel="prev" title="midlearn.plot_conditional" href="midlearn.plot_conditional.html" /> 
+    <link rel="next" title="midlearn.colortheme" href="midlearn.colortheme.html" />
+    <link rel="prev" title="midlearn.plot_midlist" href="midlearn.plot_midlist.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -51,12 +51,15 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick-start.html">Quick Start</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">Python API</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../api.html#scikit-learn-api">Scikit-learn API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation">Model Interpretation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation-collections">Model Interpretation &amp; Collections</a></li>
 <li class="toctree-l2 current"><a class="reference internal" href="../api.html#plotting">Plotting</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_effect.html">midlearn.plot_effect</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.persp.html">midlearn.persp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_importance.html">midlearn.plot_importance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_breakdown.html">midlearn.plot_breakdown</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_conditional.html">midlearn.plot_conditional</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_sensitivity.html">midlearn.plot_sensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">midlearn.plot_shapley</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#midlearn.plot_shapley"><code class="docutils literal notranslate"><span class="pre">plot_shapley()</span></code></a></li>
 </ul>
@@ -64,6 +67,7 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#color-themes">Color Themes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#utilities-options">Utilities &amp; Options</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
@@ -100,26 +104,7 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="midlearn.plot_shapley">
 <span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_shapley</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shapley</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDShapley.html#midlearn.MIDShapley" title="midlearn.shapley.MIDShapley"><span class="pre">MIDShapley</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'beeswarm'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'violinplot'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'waterfall'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'barplot'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'scatter'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'beeswarm'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instances</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">variables</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/shapley.html#plot_shapley"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_shapley" title="Link to this definition"></a></dt>
-<dd><p>Visualize the calculated SHAP Explanation object with the shap library.
-This function provides a unified plotting interface for MID-derived Shapley values, wrapping various <cite>shap.plots</cite> functions.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>shapley</strong> (<a class="reference internal" href="midlearn.MIDShapley.html#midlearn.MIDShapley" title="midlearn.MIDShapley"><em>MIDShapley</em></a>) – A calculated SHAP Explanation wrapper object containing the term contributions.</p></li>
-<li><p><strong>style</strong> (<em>{'beeswarm'</em><em>, </em><em>'violinplot'</em><em>, </em><em>'waterfall'</em><em>, </em><em>'barplot'</em><em>, </em><em>'scatter'}</em><em>, </em><em>default 'beeswarm'</em>) – The plotting style.
-‘beeswarm’ displays a summary plot showing the distribution of SHAP values for each feature across all samples.
-‘violinplot’ displays a summary plot using violin plots instead of beeswarm scatter points.
-‘waterfall’ displays contributions for a single prediction as a cascading plot, starting from the expected value.
-‘barplot’ displays the global mean absolute SHAP values (for multiple samples) or local SHAP values (for a single sample) as simple horizontal bars.
-‘scatter’ displays a scatter plot of SHAP values for a specific feature to show its dependence and interaction effects.</p></li>
-<li><p><strong>instances</strong> (<em>int</em><em>, </em><em>list</em><em> of </em><em>int</em><em>, or </em><em>slice</em><em>, </em><em>default None</em>) – Specific instances (row indices) to plot. If None, all instances are used.
-For ‘waterfall’, it is highly recommended to specify a single row (e.g., instances=0).</p></li>
-<li><p><strong>variables</strong> (<em>str</em><em>, </em><em>list</em><em> of </em><em>str</em><em>, </em><em>int</em><em>, or </em><em>list</em><em> of </em><em>int</em><em>, </em><em>default None</em>) – Specific variables (column names) to plot. If None, all variables are used.</p></li>
-<li><p><strong>**kwargs</strong> (<em>dict</em>) – Additional keyword arguments forwarded to the underlying <cite>shap.plots</cite> functions.</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
+<dd></dd></dl>
 
 </section>
 
@@ -127,8 +112,8 @@ For ‘waterfall’, it is highly recommended to specify a single row (e.g., ins
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="midlearn.plot_conditional.html" class="btn btn-neutral float-left" title="midlearn.plot_conditional" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="midlearn.color_theme.html" class="btn btn-neutral float-right" title="midlearn.color_theme" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="midlearn.plot_midlist.html" class="btn btn-neutral float-left" title="midlearn.plot_midlist" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="midlearn.colortheme.html" class="btn btn-neutral float-right" title="midlearn.colortheme" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

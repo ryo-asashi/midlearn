@@ -1,0 +1,30 @@
+﻿midlearn.LinkFunction
+=====================
+
+.. currentmodule:: midlearn
+
+.. autoclass:: LinkFunction
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~LinkFunction.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~LinkFunction.name
+      ~LinkFunction.forward
+      ~LinkFunction.inverse
+   
+   

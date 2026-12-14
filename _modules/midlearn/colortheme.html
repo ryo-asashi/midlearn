@@ -1,0 +1,421 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>midlearn.colortheme &mdash; midlearn 0.2.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+
+  
+    <link rel="shortcut icon" href="../../_static/logo.svg"/>
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=938c9ccc"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/custom.js?v=71f91e34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            midlearn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../quick-start.html">Quick Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midnight/">R API - midnight</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">midlearn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">midlearn.colortheme</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for midlearn.colortheme</h1><div class="highlight"><pre>
+<span></span><span class="c1"># src/midlearn/colortheme.py</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">InitVar</span><span class="p">,</span> <span class="n">KW_ONLY</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_qs</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">colorsys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinearSegmentedColormap</span><span class="p">,</span> <span class="n">ListedColormap</span><span class="p">,</span> <span class="n">to_hex</span><span class="p">,</span> <span class="n">to_rgba</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">plotnine.scales.scale_continuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">scale_continuous</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">plotnine.scales.scale_discrete</span><span class="w"> </span><span class="kn">import</span> <span class="n">scale_discrete</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">plotnine._utils.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">alias</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">mizani.bounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">rescale_mid</span>
+    <span class="n">_HAS_PLOTNINE</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover</span>
+    <span class="n">_HAS_PLOTNINE</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="c1"># Built-in palettes aligned with colortheme 0.2.0</span>
+<span class="n">_BUILTIN_THEMES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"bluescale"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"sequential"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"#132B43"</span><span class="p">,</span> <span class="s2">"#56B1F7"</span><span class="p">],</span> <span class="p">{}),</span>
+    <span class="s2">"grayscale"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"sequential"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"#FEFEFE"</span><span class="p">,</span> <span class="s2">"#0F0F0F"</span><span class="p">],</span> <span class="p">{}),</span>
+    <span class="s2">"neon"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"sequential"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#1E56C6"</span><span class="p">,</span> <span class="s2">"#4B52D4"</span><span class="p">,</span> <span class="s2">"#7B49D6"</span><span class="p">,</span> <span class="s2">"#A63EC9"</span><span class="p">,</span> <span class="s2">"#CD2FB2"</span><span class="p">,</span> <span class="s2">"#EA2A91"</span><span class="p">,</span> <span class="s2">"#FF3B6B"</span><span class="p">],</span>
+        <span class="p">{},</span>
+    <span class="p">),</span>
+    <span class="s2">"azurerose"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"diverging"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#005AAD"</span><span class="p">,</span> <span class="s2">"#3B78C2"</span><span class="p">,</span> <span class="s2">"#729BD6"</span><span class="p">,</span> <span class="s2">"#AFC4E8"</span><span class="p">,</span> <span class="s2">"#F7F7F7"</span><span class="p">,</span> <span class="s2">"#E8B3CC"</span><span class="p">,</span> <span class="s2">"#D67FA8"</span><span class="p">,</span> <span class="s2">"#BD4989"</span><span class="p">,</span> <span class="s2">"#A4136E"</span><span class="p">],</span>
+        <span class="p">{},</span>
+    <span class="p">),</span>
+    <span class="s2">"steps"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"diverging"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"#2B5C8F"</span><span class="p">,</span> <span class="s2">"#EAEAEA"</span><span class="p">,</span> <span class="s2">"#D64550"</span><span class="p">],</span> <span class="p">{</span><span class="s2">"ramp.steps"</span><span class="p">:</span> <span class="mi">11</span><span class="p">}),</span>
+    <span class="s2">"bluesteps"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"sequential"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"#132B43"</span><span class="p">,</span> <span class="s2">"#56B1F7"</span><span class="p">],</span> <span class="p">{</span><span class="s2">"ramp.steps"</span><span class="p">:</span> <span class="mi">11</span><span class="p">}),</span>
+    <span class="s2">"ukiyoe"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"qualitative"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#1D3557"</span><span class="p">,</span> <span class="s2">"#C85A32"</span><span class="p">,</span> <span class="s2">"#E09F3E"</span><span class="p">,</span> <span class="s2">"#2A9D8F"</span><span class="p">,</span> <span class="s2">"#6D597A"</span><span class="p">,</span> <span class="s2">"#8D99AE"</span><span class="p">],</span>
+        <span class="p">{},</span>
+    <span class="p">),</span>
+    <span class="s2">"kasane"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"diverging"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#1A365D"</span><span class="p">,</span> <span class="s2">"#3B6998"</span><span class="p">,</span> <span class="s2">"#84A9C0"</span><span class="p">,</span> <span class="s2">"#F4F4F0"</span><span class="p">,</span> <span class="s2">"#E8A598"</span><span class="p">,</span> <span class="s2">"#D16654"</span><span class="p">,</span> <span class="s2">"#9E2A2B"</span><span class="p">],</span>
+        <span class="p">{},</span>
+    <span class="p">),</span>
+    <span class="s2">"ai"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"sequential"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#E6F2F2"</span><span class="p">,</span> <span class="s2">"#A8D5BA"</span><span class="p">,</span> <span class="s2">"#56A3A6"</span><span class="p">,</span> <span class="s2">"#2B728E"</span><span class="p">,</span> <span class="s2">"#1D4E6E"</span><span class="p">,</span> <span class="s2">"#0D2538"</span><span class="p">],</span>
+        <span class="p">{},</span>
+    <span class="p">),</span>
+    <span class="s2">"shiki"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"qualitative"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#B8336A"</span><span class="p">,</span> <span class="s2">"#E58FB1"</span><span class="p">,</span> <span class="s2">"#2D6A4F"</span><span class="p">,</span> <span class="s2">"#74C69D"</span><span class="p">,</span> <span class="s2">"#B5651D"</span><span class="p">,</span> <span class="s2">"#E9C46A"</span><span class="p">,</span> <span class="s2">"#264653"</span><span class="p">,</span> <span class="s2">"#8AB17D"</span><span class="p">],</span>
+        <span class="p">{},</span>
+    <span class="p">),</span>
+    <span class="s2">"highlight"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"qualitative"</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"#D64550"</span><span class="p">,</span> <span class="s2">"#2B5C8F"</span><span class="p">,</span> <span class="s2">"#E09F3E"</span><span class="p">,</span> <span class="s2">"#2A9D8F"</span><span class="p">],</span>
+        <span class="p">{</span><span class="s2">"base"</span><span class="p">:</span> <span class="s2">"#BFBFBF"</span><span class="p">,</span> <span class="s2">"which"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="mi">13</span><span class="p">]},</span>
+    <span class="p">),</span>
+    <span class="s2">"hcl"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"qualitative"</span><span class="p">,</span> <span class="p">[],</span> <span class="p">{</span><span class="s2">"direction"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"offset"</span><span class="p">:</span> <span class="mf">15.0</span><span class="p">}),</span>
+<span class="p">}</span>
+
+<span class="c1"># Backward-compatible aliases</span>
+<span class="n">_ALIASES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"midr"</span><span class="p">:</span> <span class="s2">"azurerose"</span><span class="p">,</span> <span class="s2">"shap"</span><span class="p">:</span> <span class="s2">"neon"</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_apply_alpha</span><span class="p">(</span><span class="n">hex_color</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">alpha</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">alpha</span> <span class="o">&gt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">to_hex</span><span class="p">(</span><span class="n">hex_color</span><span class="p">,</span> <span class="n">keep_alpha</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">r</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">to_rgba</span><span class="p">(</span><span class="n">hex_color</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">to_hex</span><span class="p">((</span><span class="n">r</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))),</span> <span class="n">keep_alpha</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_hcl_palette</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">15.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">hues</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">offset</span><span class="p">,</span> <span class="n">offset</span> <span class="o">+</span> <span class="mf">360.0</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">direction</span><span class="p">),</span> <span class="n">n</span><span class="p">)</span> <span class="o">%</span> <span class="mf">360.0</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">to_hex</span><span class="p">(</span><span class="n">colorsys</span><span class="o">.</span><span class="n">hls_to_rgb</span><span class="p">(</span><span class="n">h</span> <span class="o">/</span> <span class="mf">360.0</span><span class="p">,</span> <span class="mf">0.58</span><span class="p">,</span> <span class="mf">0.72</span><span class="p">))</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hues</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_highlight_palette</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">accents</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">which</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="n">base</span><span class="p">]</span> <span class="o">*</span> <span class="n">n</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">which</span><span class="p">):</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="n">w</span><span class="p">)</span> <span class="k">if</span> <span class="n">w</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">(</span><span class="n">w</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">accents</span><span class="p">[</span><span class="n">i</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">accents</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_theme_query</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Parse colortheme query string: e.g. 'azurerose_r@s?alpha=0.8&amp;ramp.steps=11'."""</span>
+    <span class="n">q_str</span> <span class="o">=</span> <span class="n">query</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">opts</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="s2">"?"</span> <span class="ow">in</span> <span class="n">q_str</span><span class="p">:</span>
+        <span class="n">q_str</span><span class="p">,</span> <span class="n">qs</span> <span class="o">=</span> <span class="n">q_str</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"?"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">parsed</span> <span class="o">=</span> <span class="n">parse_qs</span><span class="p">(</span><span class="n">qs</span><span class="p">,</span> <span class="n">keep_blank_values</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">vals</span> <span class="ow">in</span> <span class="n">parsed</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">v</span> <span class="o">=</span> <span class="n">vals</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="s2">"alpha"</span><span class="p">:</span>
+                <span class="n">opts</span><span class="p">[</span><span class="s2">"alpha"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">k</span> <span class="o">==</span> <span class="s2">"ramp.steps"</span><span class="p">:</span>
+                <span class="n">opts</span><span class="p">[</span><span class="s2">"ramp.steps"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">k</span> <span class="o">==</span> <span class="s2">"which"</span><span class="p">:</span>
+                <span class="n">opts</span><span class="p">[</span><span class="s2">"which"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">v</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">opts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+
+    <span class="n">mode_map</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"s"</span><span class="p">:</span> <span class="s2">"sequential"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">:</span> <span class="s2">"diverging"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">:</span> <span class="s2">"qualitative"</span><span class="p">}</span>
+    <span class="n">mode_override</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="s2">"@"</span> <span class="ow">in</span> <span class="n">q_str</span><span class="p">:</span>
+        <span class="n">q_str</span><span class="p">,</span> <span class="n">m</span> <span class="o">=</span> <span class="n">q_str</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"@"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">m_low</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="n">mode_override</span> <span class="o">=</span> <span class="n">mode_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">m_low</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">m_low</span><span class="p">)</span> <span class="k">if</span> <span class="n">m_low</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="n">is_rev</span> <span class="o">=</span> <span class="n">q_str</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"_r"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">is_rev</span><span class="p">:</span>
+        <span class="n">q_str</span> <span class="o">=</span> <span class="n">q_str</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+
+    <span class="k">return</span> <span class="n">q_str</span><span class="p">,</span> <span class="n">mode_override</span><span class="p">,</span> <span class="n">is_rev</span><span class="p">,</span> <span class="n">opts</span>
+
+
+<div class="viewcode-block" id="colortheme">
+<a class="viewcode-back" href="../../pythonapi/midlearn.colortheme.html#midlearn.colortheme">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">colortheme</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Color themes for graphics (colortheme 0.2.0 compatible)."""</span>
+
+<div class="viewcode-block" id="colortheme.__init__">
+<a class="viewcode-back" href="../../pythonapi/midlearn.colortheme.html#midlearn.colortheme.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">theme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">colortheme</span><span class="p">,</span>
+        <span class="n">theme_type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"diverging"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">,</span> <span class="s2">"sequential"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_rev</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">theme</span><span class="p">,</span> <span class="n">colortheme</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">theme</span><span class="o">.</span><span class="n">name</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="n">theme_type</span> <span class="ow">or</span> <span class="n">theme</span><span class="o">.</span><span class="n">type</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">theme</span><span class="o">.</span><span class="n">_colors</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">theme</span><span class="o">.</span><span class="n">_opts</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_rev</span> <span class="o">=</span> <span class="n">theme</span><span class="o">.</span><span class="n">_is_rev</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">theme</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"newtheme"</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_hex</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">theme</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="n">theme_type</span> <span class="ow">or</span> <span class="s2">"sequential"</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">theme</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">base</span><span class="p">,</span> <span class="n">mode_override</span><span class="p">,</span> <span class="n">is_rev</span><span class="p">,</span> <span class="n">q_opts</span> <span class="o">=</span> <span class="n">_parse_theme_query</span><span class="p">(</span><span class="n">theme</span><span class="p">)</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">_ALIASES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">base</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_rev</span> <span class="o">=</span> <span class="n">is_rev</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_BUILTIN_THEMES</span><span class="p">:</span>
+                <span class="n">default_type</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">def_opts</span> <span class="o">=</span> <span class="n">_BUILTIN_THEMES</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">key</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">def_opts</span><span class="p">,</span> <span class="o">**</span><span class="n">q_opts</span><span class="p">}</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">cols</span><span class="p">))</span> <span class="k">if</span> <span class="n">is_rev</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="n">theme_type</span> <span class="ow">or</span> <span class="n">mode_override</span> <span class="ow">or</span> <span class="n">default_type</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mpl</span>
+                <span class="n">cmap</span> <span class="o">=</span> <span class="n">mpl</span><span class="o">.</span><span class="n">colormaps</span><span class="o">.</span><span class="n">get_cmap</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">base</span>
+                <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_hex</span><span class="p">(</span><span class="n">cmap</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="mf">8.0</span><span class="p">))</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">9</span><span class="p">)]</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">cols</span><span class="p">))</span> <span class="k">if</span> <span class="n">is_rev</span> <span class="k">else</span> <span class="n">cols</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span> <span class="o">=</span> <span class="n">q_opts</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="n">theme_type</span> <span class="ow">or</span> <span class="n">mode_override</span> <span class="ow">or</span> <span class="s2">"sequential"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"theme must be a str, list[str], or colortheme."</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"diverging"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">,</span> <span class="s2">"sequential"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">match_arg</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="p">[</span><span class="s2">"diverging"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">,</span> <span class="s2">"sequential"</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">theme_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"hcl"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span> <span class="o">=</span> <span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">_hcl_palette</span><span class="p">(</span><span class="mi">12</span><span class="p">),</span> <span class="n">N</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"highlight"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span> <span class="o">=</span> <span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">steps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ramp.steps"</span><span class="p">)</span>
+            <span class="n">n_lut</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span> <span class="k">if</span> <span class="n">steps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="mi">256</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span> <span class="o">=</span> <span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="n">n_lut</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">palette</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">alpha</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"hcl"</span><span class="p">:</span>
+            <span class="n">direction</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_rev</span> <span class="k">else</span> <span class="mi">1</span>
+            <span class="n">cols</span> <span class="o">=</span> <span class="n">_hcl_palette</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">direction</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"offset"</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">)))</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">_apply_alpha</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"highlight"</span><span class="p">:</span>
+            <span class="n">cols</span> <span class="o">=</span> <span class="n">_highlight_palette</span><span class="p">(</span>
+                <span class="n">n</span><span class="p">,</span>
+                <span class="n">accents</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_colors</span><span class="p">,</span>
+                <span class="n">base</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base"</span><span class="p">,</span> <span class="s2">"#BFBFBF"</span><span class="p">)),</span>
+                <span class="n">which</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"which"</span><span class="p">,</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="mi">13</span><span class="p">])),</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">_apply_alpha</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"qualitative"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_colors</span><span class="p">):</span>
+                <span class="n">cols</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_colors</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_hex</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">n</span><span class="p">)]</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">_apply_alpha</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">_apply_alpha</span><span class="p">(</span><span class="n">to_hex</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)),</span> <span class="n">alpha</span><span class="p">)]</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">_apply_alpha</span><span class="p">(</span><span class="n">to_hex</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span><span class="p">(</span><span class="n">v</span><span class="p">)),</span> <span class="n">alpha</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">n</span><span class="p">)]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">ramp</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+        <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+        <span class="n">alpha</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">_apply_alpha</span><span class="p">(</span><span class="n">to_hex</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cmap</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">))),</span> <span class="n">alpha</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">arr</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_cmap</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">256</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return a matplotlib Colormap object for seamless integration."""</span>
+        <span class="n">alpha</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"qualitative"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ListedColormap</span><span class="p">([</span><span class="n">to_rgba</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_colors</span><span class="p">),</span> <span class="mi">8</span><span class="p">))],</span> <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_rgba</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">ramp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">n</span><span class="p">))]</span>
+        <span class="k">if</span> <span class="n">alpha</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">cols</span> <span class="o">=</span> <span class="p">[(</span><span class="n">r</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">alpha</span><span class="p">))</span> <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">ListedColormap</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"&lt;colortheme name='</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' theme_type='</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">theme_type</span><span class="si">}</span><span class="s2">'&gt;"</span></div>
+
+
+
+<span class="c1"># Backward-compatible alias for 0.1.6</span>
+<span class="n">color_theme</span> <span class="o">=</span> <span class="n">colortheme</span>
+
+
+<div class="viewcode-block" id="scale_color_theme">
+<a class="viewcode-back" href="../../pythonapi/midlearn.scale_color_theme.html#midlearn.scale_color_theme">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">scale_color_theme</span><span class="p">(</span><span class="n">theme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">colortheme</span><span class="p">,</span> <span class="n">midpoint</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_HAS_PLOTNINE</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span><span class="s2">"plotnine and mizani are required for scale_color_theme."</span><span class="p">)</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">colortheme</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="n">theme</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">theme_type</span> <span class="o">==</span> <span class="s2">"qualitative"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">scale_color_theme_d</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">scale_color_theme_c</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">midpoint</span><span class="o">=</span><span class="n">midpoint</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="scale_fill_theme">
+<a class="viewcode-back" href="../../pythonapi/midlearn.scale_fill_theme.html#midlearn.scale_fill_theme">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">scale_fill_theme</span><span class="p">(</span><span class="n">theme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">colortheme</span><span class="p">,</span> <span class="n">midpoint</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_HAS_PLOTNINE</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span><span class="s2">"plotnine and mizani are required for scale_fill_theme."</span><span class="p">)</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">colortheme</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="n">theme</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">theme_type</span> <span class="o">==</span> <span class="s2">"qualitative"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">scale_fill_theme_d</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">scale_fill_theme_c</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">midpoint</span><span class="o">=</span><span class="n">midpoint</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+
+<span class="n">scale_colour_theme</span> <span class="o">=</span> <span class="n">scale_color_theme</span>
+
+
+<span class="k">if</span> <span class="n">_HAS_PLOTNINE</span><span class="p">:</span>
+    <span class="nd">@dataclass</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">scale_color_theme_d</span><span class="p">(</span><span class="n">scale_discrete</span><span class="p">):</span>
+        <span class="n">theme</span><span class="p">:</span> <span class="n">InitVar</span><span class="p">[</span><span class="n">colortheme</span><span class="p">]</span>
+        <span class="n">_aesthetics</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"color"</span><span class="p">]</span>
+        <span class="n">_</span><span class="p">:</span> <span class="n">KW_ONLY</span>
+        <span class="n">na_value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"#7F7F7F"</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">theme</span><span class="p">:</span> <span class="n">colortheme</span><span class="p">):</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">palette</span> <span class="o">=</span> <span class="n">theme</span><span class="o">.</span><span class="n">palette</span>
+
+    <span class="nd">@dataclass</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">scale_color_theme_c</span><span class="p">(</span><span class="n">scale_continuous</span><span class="p">):</span>
+        <span class="n">theme</span><span class="p">:</span> <span class="n">InitVar</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">colortheme</span><span class="p">]</span>
+        <span class="n">midpoint</span><span class="p">:</span> <span class="n">InitVar</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">_aesthetics</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"color"</span><span class="p">]</span>
+        <span class="n">_</span><span class="p">:</span> <span class="n">KW_ONLY</span>
+        <span class="n">guide</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"legend"</span><span class="p">,</span> <span class="s2">"colorbar"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">"colorbar"</span>
+        <span class="n">na_value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"#7F7F7F"</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">theme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">colortheme</span><span class="p">,</span> <span class="n">midpoint</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
+            <span class="n">t</span> <span class="o">=</span> <span class="n">colortheme</span><span class="p">(</span><span class="n">theme</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">theme_type</span> <span class="o">==</span> <span class="s2">"diverging"</span><span class="p">:</span>
+                <span class="k">def</span><span class="w"> </span><span class="nf">_rescale_mid</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="n">rescale_mid</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">mid</span><span class="o">=</span><span class="n">midpoint</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">rescaler</span> <span class="o">=</span> <span class="n">_rescale_mid</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">palette</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">ramp</span>
+
+    <span class="nd">@dataclass</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">scale_fill_theme_d</span><span class="p">(</span><span class="n">scale_color_theme_d</span><span class="p">):</span>
+        <span class="n">_aesthetics</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"fill"</span><span class="p">]</span>
+
+    <span class="nd">@dataclass</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">scale_fill_theme_c</span><span class="p">(</span><span class="n">scale_color_theme_c</span><span class="p">):</span>
+        <span class="n">_aesthetics</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"fill"</span><span class="p">]</span>
+
+    <span class="nd">@alias</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">scale_colour_theme_d</span><span class="p">(</span><span class="n">scale_color_theme_d</span><span class="p">):</span>
+        <span class="k">pass</span>
+
+    <span class="nd">@alias</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">scale_colour_theme_c</span><span class="p">(</span><span class="n">scale_color_theme_c</span><span class="p">):</span>
+        <span class="k">pass</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Ryoichi Asashiba.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

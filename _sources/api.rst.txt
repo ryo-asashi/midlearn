@@ -12,8 +12,8 @@ Scikit-learn API
    MIDRegressor
    MIDExplainer
 
-Model Interpretation
---------------------
+Model Interpretation & Collections
+----------------------------------
 
 .. autosummary::
    :toctree: pythonapi/
@@ -21,6 +21,8 @@ Model Interpretation
    MIDImportance
    MIDBreakdown
    MIDConditional
+   MIDSensitivity
+   MIDList
    MIDShapley
 
 Plotting
@@ -30,9 +32,12 @@ Plotting
    :toctree: pythonapi/
 
    plot_effect
+   persp
    plot_importance
    plot_breakdown
    plot_conditional
+   plot_sensitivity
+   plot_midlist
    plot_shapley
 
 Color Themes
@@ -41,7 +46,19 @@ Color Themes
 .. autosummary::
    :toctree: pythonapi/
 
-   color_theme
+   colortheme
    scale_color_theme
    scale_colour_theme
    scale_fill_theme
+
+Utilities & Options
+-------------------
+
+.. autosummary::
+   :toctree: pythonapi/
+
+   LinkFunction
+   get_option
+   set_option
+   reset_options
+   config_context

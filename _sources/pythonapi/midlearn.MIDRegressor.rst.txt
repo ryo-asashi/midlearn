@@ -15,6 +15,7 @@
    
       ~MIDRegressor.__init__
       ~MIDRegressor.breakdown
+      ~MIDRegressor.coef
       ~MIDRegressor.conditional
       ~MIDRegressor.effect
       ~MIDRegressor.fit
@@ -24,14 +25,17 @@
       ~MIDRegressor.interactions
       ~MIDRegressor.main_effects
       ~MIDRegressor.plot
+      ~MIDRegressor.plotnine
       ~MIDRegressor.predict
       ~MIDRegressor.predict_terms
-      ~MIDRegressor.r_predict
       ~MIDRegressor.score
+      ~MIDRegressor.sensitivity
       ~MIDRegressor.set_fit_request
       ~MIDRegressor.set_params
       ~MIDRegressor.set_score_request
       ~MIDRegressor.shapley
+      ~MIDRegressor.subset
+      ~MIDRegressor.summary
       ~MIDRegressor.terms
    
    

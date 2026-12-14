@@ -1,0 +1,6 @@
+﻿midlearn.get\_option
+====================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: get_option

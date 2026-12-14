@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>midlearn.plot_conditional &mdash; midlearn 0.1.6 documentation</title>
+  <title>midlearn.plot_conditional &mdash; midlearn 0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -15,14 +15,14 @@
     <link rel="shortcut icon" href="../_static/logo.svg"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6e0256f3"></script>
+      <script src="../_static/documentation_options.js?v=938c9ccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/custom.js?v=71f91e34"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="midlearn.plot_shapley" href="midlearn.plot_shapley.html" />
+    <link rel="next" title="midlearn.plot_sensitivity" href="midlearn.plot_sensitivity.html" />
     <link rel="prev" title="midlearn.plot_breakdown" href="midlearn.plot_breakdown.html" /> 
 </head>
 
@@ -51,19 +51,23 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick-start.html">Quick Start</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">Python API</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../api.html#scikit-learn-api">Scikit-learn API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation">Model Interpretation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation-collections">Model Interpretation &amp; Collections</a></li>
 <li class="toctree-l2 current"><a class="reference internal" href="../api.html#plotting">Plotting</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_effect.html">midlearn.plot_effect</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.persp.html">midlearn.persp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_importance.html">midlearn.plot_importance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_breakdown.html">midlearn.plot_breakdown</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">midlearn.plot_conditional</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#midlearn.plot_conditional"><code class="docutils literal notranslate"><span class="pre">plot_conditional()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_sensitivity.html">midlearn.plot_sensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_shapley.html">midlearn.plot_shapley</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#color-themes">Color Themes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#utilities-options">Utilities &amp; Options</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
@@ -99,42 +103,8 @@
 <h1>midlearn.plot_conditional<a class="headerlink" href="#midlearn-plot-conditional" title="Link to this heading"></a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="midlearn.plot_conditional">
-<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_conditional</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conditional</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDConditional.html#midlearn.MIDConditional" title="midlearn.MIDConditional"><span class="pre">MIDConditional</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'ice'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'centered'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'ice'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pt.color_theme</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">term</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">var_alpha</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">var_color</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">var_linetype</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">var_linewidth</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">points</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/plotting.html#plot_conditional"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_conditional" title="Link to this definition"></a></dt>
-<dd><p>Visualize Individual Conditional Expectation (ICE) curves derived from a fitted MID model with plotnine.
-This is a porting function for the R function <cite>midr::ggmid.midcon()</cite>.</p>
-<p>ICE plots are a model-agnostic tool for visualizing how a model’s prediction for a
-single observation changes as one feature varies. This function plots one line for
-each observation in the data.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>conditional</strong> (<a class="reference internal" href="midlearn.MIDConditional.html#midlearn.MIDConditional" title="midlearn.MIDConditional"><em>MIDConditional</em></a>) – A fitted <a class="reference internal" href="midlearn.MIDConditional.html#midlearn.MIDConditional" title="midlearn.MIDConditional"><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDConditional</span></code></a> object containing the ICE data to be visualized.</p></li>
-<li><p><strong>style</strong> (<em>{'ice'</em><em>, </em><em>'centered'}</em><em>, </em><em>default 'ice'</em>) – The plotting style.
-‘ice’ (default) plots the raw ICE curves.
-‘centered’ creates the centered ICE (c-ICE) plot, where each curve is shifted
-to start at zero relative to a <cite>reference</cite> point, making it easier to compare the slopes.</p></li>
-<li><p><strong>theme</strong> (<em>str</em><em> or </em><em>pt.color_theme</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – The color theme to use for the plot. See <cite>pt.color_theme</cite> for details.</p></li>
-<li><p><strong>term</strong> (<em>str</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – An optional character string specifying an interaction term. If passed,
-the ICE curve for the specified term is plotted instead of the overall prediction.</p></li>
-<li><p><strong>var_alpha</strong> (<em>str</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – A variable name or expression to map to the alpha aesthetic.</p></li>
-<li><p><strong>var_color</strong> (<em>str</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – A variable name or expression to map to the color aesthetic.</p></li>
-<li><p><strong>var_linetype</strong> (<em>str</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – A variable name or expression to map to the linetype aesthetic.</p></li>
-<li><p><strong>var_linewidth</strong> (<em>str</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – A variable name or expression to map to the linewidth aesthetic.</p></li>
-<li><p><strong>reference</strong> (<em>int</em><em>, </em><em>default 0</em>) – An integer specifying the 0-based index of the evaluation point to use as
-the reference for centering when <cite>style=’centered’</cite>. Negative values count from the end.</p></li>
-<li><p><strong>points</strong> (<em>bool</em><em>, </em><em>default True</em>) – If True, points representing the actual predictions for each observation are plotted.</p></li>
-<li><p><strong>sample</strong> (<em>list</em><em> of </em><em>Any</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – An optional list specifying the IDs of observations to be plotted.</p></li>
-<li><p><strong>**kwargs</strong> (<em>dict</em>) – Additional optional parameters passed on to the main layer (geom_line and geom_point).</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A plotnine object representing the conditional expectation visualization.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>plotnine.ggplot.ggplot</p>
-</dd>
-</dl>
-</dd></dl>
+<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_conditional</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conditional</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDConditional.html#midlearn.MIDConditional" title="midlearn.MIDConditional"><span class="pre">MIDConditional</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'ice'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'centered'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'ice'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ct.colortheme</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">term</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">points</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/plotting.html#plot_conditional"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_conditional" title="Link to this definition"></a></dt>
+<dd></dd></dl>
 
 </section>
 
@@ -143,7 +113,7 @@ the reference for centering when <cite>style=’centered’</cite>. Negative val
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="midlearn.plot_breakdown.html" class="btn btn-neutral float-left" title="midlearn.plot_breakdown" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="midlearn.plot_shapley.html" class="btn btn-neutral float-right" title="midlearn.plot_shapley" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="midlearn.plot_sensitivity.html" class="btn btn-neutral float-right" title="midlearn.plot_sensitivity" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

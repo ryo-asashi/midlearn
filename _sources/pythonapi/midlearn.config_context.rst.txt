@@ -1,0 +1,6 @@
+﻿midlearn.config\_context
+========================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: config_context

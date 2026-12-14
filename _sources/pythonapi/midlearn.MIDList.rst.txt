@@ -1,0 +1,33 @@
+﻿midlearn.MIDList
+================
+
+.. currentmodule:: midlearn
+
+.. autoclass:: MIDList
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MIDList.__init__
+      ~MIDList.breakdown
+      ~MIDList.conditional
+      ~MIDList.count
+      ~MIDList.importance
+      ~MIDList.index
+      ~MIDList.keys
+      ~MIDList.plot
+      ~MIDList.plotnine
+      ~MIDList.predict
+      ~MIDList.sensitivity
+      ~MIDList.summary
+   
+   
+
+   
+   
+   

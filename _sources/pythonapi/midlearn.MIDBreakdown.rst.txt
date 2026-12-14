@@ -15,19 +15,11 @@
    
       ~MIDBreakdown.__init__
       ~MIDBreakdown.plot
+      ~MIDBreakdown.plotnine
       ~MIDBreakdown.terms
    
    
 
    
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~MIDBreakdown.breakdown
-      ~MIDBreakdown.data
-      ~MIDBreakdown.intercept
-      ~MIDBreakdown.prediction
    
    

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>midlearn.plot_importance &mdash; midlearn 0.1.6 documentation</title>
+  <title>midlearn.plot_importance &mdash; midlearn 0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -15,7 +15,7 @@
     <link rel="shortcut icon" href="../_static/logo.svg"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6e0256f3"></script>
+      <script src="../_static/documentation_options.js?v=938c9ccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/custom.js?v=71f91e34"></script>
@@ -23,7 +23,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="midlearn.plot_breakdown" href="midlearn.plot_breakdown.html" />
-    <link rel="prev" title="midlearn.plot_effect" href="midlearn.plot_effect.html" /> 
+    <link rel="prev" title="midlearn.persp" href="midlearn.persp.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -51,19 +51,23 @@
 <li class="toctree-l1"><a class="reference internal" href="../quick-start.html">Quick Start</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">Python API</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../api.html#scikit-learn-api">Scikit-learn API</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation">Model Interpretation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#model-interpretation-collections">Model Interpretation &amp; Collections</a></li>
 <li class="toctree-l2 current"><a class="reference internal" href="../api.html#plotting">Plotting</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_effect.html">midlearn.plot_effect</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.persp.html">midlearn.persp</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">midlearn.plot_importance</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#midlearn.plot_importance"><code class="docutils literal notranslate"><span class="pre">plot_importance()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_breakdown.html">midlearn.plot_breakdown</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_conditional.html">midlearn.plot_conditional</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_sensitivity.html">midlearn.plot_sensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
 <li class="toctree-l3"><a class="reference internal" href="midlearn.plot_shapley.html">midlearn.plot_shapley</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api.html#color-themes">Color Themes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api.html#utilities-options">Utilities &amp; Options</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference external" href="https://ryo-asashi.github.io/midr/">R API - midr</a></li>
@@ -99,32 +103,8 @@
 <h1>midlearn.plot_importance<a class="headerlink" href="#midlearn-plot-importance" title="Link to this heading"></a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="midlearn.plot_importance">
-<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_importance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">importance</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDImportance.html#midlearn.MIDImportance" title="midlearn.MIDImportance"><span class="pre">MIDImportance</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'barplot'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'heatmap'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'barplot'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pt.color_theme</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_nterms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/plotting.html#plot_importance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_importance" title="Link to this definition"></a></dt>
-<dd><p>Visualize the importance scores of the component functions from a fitted MID model with plotnine.
-This is a porting function for the R function <cite>midr::ggmid.mid.importance()</cite>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>importance</strong> (<a class="reference internal" href="midlearn.MIDImportance.html#midlearn.MIDImportance" title="midlearn.MIDImportance"><em>MIDImportance</em></a>) – A fitted <a class="reference internal" href="midlearn.MIDImportance.html#midlearn.MIDImportance" title="midlearn.MIDImportance"><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDImportance</span></code></a> object containing the component importance scores.</p></li>
-<li><p><strong>style</strong> (<em>{'barplot'</em><em>, </em><em>'heatmap'}</em><em>, </em><em>default 'barplot'</em>) – The plotting style.
-‘barplot’ displays importance as horizontal bars, suitable for a large number of terms.
-‘heatmap’ displays importance in a matrix format, suitable for visualizing main effects and two-way interactions simultaneously.</p></li>
-<li><p><strong>theme</strong> (<em>str</em><em> or </em><em>pt.color_theme</em><em> or </em><em>None</em><em>, </em><em>default None</em>) – The color theme to use for the plot.</p></li>
-<li><p><strong>terms</strong> (<em>list</em><em>[</em><em>str</em><em>] or </em><em>None</em><em>, </em><em>default None</em>) – An explicit list of term names to display.
-If provided, only the terms in this list are plotted.</p></li>
-<li><p><strong>max_nterms</strong> (<em>int</em><em> or </em><em>None</em><em>, </em><em>default 30</em>) – The maximum number of terms to display when <cite>style!=’heatmap’</cite>.
-Terms are sorted by importance before truncation. If None, all terms are displayed.</p></li>
-<li><p><strong>**kwargs</strong> (<em>dict</em>) – Additional keyword arguments passed to the main layer of the plot.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A plotnine object representing the visualization of component importance.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>plotnine.ggplot.ggplot</p>
-</dd>
-</dl>
-</dd></dl>
+<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">plot_importance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">importance</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="midlearn.MIDImportance.html#midlearn.MIDImportance" title="midlearn.MIDImportance"><span class="pre">MIDImportance</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'barplot'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'heatmap'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'boxplot'</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'barplot'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theme</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">ct.colortheme</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_nterms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/midlearn/plotting.html#plot_importance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.plot_importance" title="Link to this definition"></a></dt>
+<dd></dd></dl>
 
 </section>
 
@@ -132,7 +112,7 @@ Terms are sorted by importance before truncation. If None, all terms are display
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="midlearn.plot_effect.html" class="btn btn-neutral float-left" title="midlearn.plot_effect" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="midlearn.persp.html" class="btn btn-neutral float-left" title="midlearn.persp" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="midlearn.plot_breakdown.html" class="btn btn-neutral float-right" title="midlearn.plot_breakdown" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

@@ -1,0 +1,25 @@
+﻿midlearn.MIDSensitivity
+=======================
+
+.. currentmodule:: midlearn
+
+.. autoclass:: MIDSensitivity
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MIDSensitivity.__init__
+      ~MIDSensitivity.plot
+      ~MIDSensitivity.plotnine
+      ~MIDSensitivity.terms
+   
+   
+
+   
+   
+   

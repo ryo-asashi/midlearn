@@ -1,0 +1,6 @@
+﻿midlearn.plot\_sensitivity
+==========================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: plot_sensitivity

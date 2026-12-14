@@ -15,18 +15,11 @@
    
       ~MIDConditional.__init__
       ~MIDConditional.plot
+      ~MIDConditional.plotnine
       ~MIDConditional.terms
    
    
 
    
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~MIDConditional.conditional
-      ~MIDConditional.observed
-      ~MIDConditional.values
    
    

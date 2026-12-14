@@ -15,6 +15,7 @@
    
       ~MIDExplainer.__init__
       ~MIDExplainer.breakdown
+      ~MIDExplainer.coef
       ~MIDExplainer.conditional
       ~MIDExplainer.effect
       ~MIDExplainer.fidelity_score
@@ -25,14 +26,17 @@
       ~MIDExplainer.interactions
       ~MIDExplainer.main_effects
       ~MIDExplainer.plot
+      ~MIDExplainer.plotnine
       ~MIDExplainer.predict
       ~MIDExplainer.predict_terms
-      ~MIDExplainer.r_predict
       ~MIDExplainer.score
+      ~MIDExplainer.sensitivity
       ~MIDExplainer.set_fit_request
       ~MIDExplainer.set_params
       ~MIDExplainer.set_score_request
       ~MIDExplainer.shapley
+      ~MIDExplainer.subset
+      ~MIDExplainer.summary
       ~MIDExplainer.terms
    
    

@@ -1,0 +1,6 @@
+﻿midlearn.plot\_midlist
+======================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: plot_midlist

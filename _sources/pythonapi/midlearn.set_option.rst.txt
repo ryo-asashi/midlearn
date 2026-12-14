@@ -1,0 +1,6 @@
+﻿midlearn.set\_option
+====================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: set_option
