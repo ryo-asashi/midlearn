@@ -1,0 +1,36 @@
+﻿midlearn.NumericEncoder
+=======================
+
+.. currentmodule:: midlearn
+
+.. autoclass:: NumericEncoder
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~NumericEncoder.__init__
+      ~NumericEncoder.encode_matrix
+      ~NumericEncoder.transform
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~NumericEncoder.n_params
+      ~NumericEncoder.name
+      ~NumericEncoder.kernel_type
+      ~NumericEncoder.knots
+      ~NumericEncoder.breaks
+      ~NumericEncoder.frame
+      ~NumericEncoder.type
+   
+   

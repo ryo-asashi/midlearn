@@ -79,7 +79,7 @@
 <span></span><span class="c1"># src/midlearn/api.py</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -150,7 +150,43 @@
 <div class="viewcode-block" id="MIDRegressor">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDRegressor.html#midlearn.MIDRegressor">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDRegressor</span><span class="p">(</span><span class="n">BaseEstimator</span><span class="p">,</span> <span class="n">RegressorMixin</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Stand-alone Maximum Interpretation Decomposition (MID) regressor."""</span>
+<span class="w">    </span><span class="sd">"""Maximum Interpretation Decomposition (MID) regressor.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    params_main : int or None, default=None</span>
+<span class="sd">        Maximum number of knots or levels for main effects.</span>
+<span class="sd">    params_inter : int or None, default=None</span>
+<span class="sd">        Maximum number of knots or levels for two-way interactions.</span>
+<span class="sd">    penalty : float, default=0.0</span>
+<span class="sd">        Smoothing regularization penalty (lambda).</span>
+<span class="sd">    link : str, LinkFunction, or None, default=None</span>
+<span class="sd">        Link function name (``'identity'``, ``'logit'``, ``'probit'``, ``'log'``,</span>
+<span class="sd">        ``'log1p'``, ``'sqrt'``, ``'inverse'``) or a custom :class:`LinkFunction`.</span>
+<span class="sd">    kernel_type : int or tuple of (int, int), default=1</span>
+<span class="sd">        Encoding type for numeric features: ``1`` for piecewise linear, ``0`` for step function.</span>
+<span class="sd">    model_terms : list of str, str, or None, default=None</span>
+<span class="sd">        Explicit term labels or formula expression to include in the model.</span>
+<span class="sd">    interactions : bool, default=False</span>
+<span class="sd">        Whether to automatically include all pairwise two-way interactions.</span>
+<span class="sd">    split : {'quantile', 'uniform'} or None, default=None</span>
+<span class="sd">        Knot/bin splitting strategy for numeric features. Defaults to global option.</span>
+<span class="sd">    centering : {'orthogonal', 'nodal'} or None, default=None</span>
+<span class="sd">        Centering constraint strategy for interactions. Defaults to global option.</span>
+<span class="sd">    lump : {'none', 'rank', 'order', 'auto'}, default='none'</span>
+<span class="sd">        Level lumping strategy for high-cardinality categorical features.</span>
+<span class="sd">    mode : int, default=1</span>
+<span class="sd">        Constraint handling mode: ``1`` for penalty method, ``2`` for nullspace reduction.</span>
+<span class="sd">    method : {'auto', 'cholesky', 'qr', 'svd'}, default='auto'</span>
+<span class="sd">        Linear solver method.</span>
+<span class="sd">    encoders : dict or None, default=None</span>
+<span class="sd">        Optional pre-built encoders mapping feature names to</span>
+<span class="sd">        :class:`NumericEncoder` or :class:`FactorEncoder` instances.</span>
+<span class="sd">    feature_names : list of str or None, default=None</span>
+<span class="sd">        Feature names to assign when ``X`` is a NumPy array without column names.</span>
+<span class="sd">    verbose : int, default=0</span>
+<span class="sd">        Verbosity level (scikit-learn style: ``0`` silent, ``&gt;=1`` progress messages).</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDRegressor.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDRegressor.html#midlearn.MIDRegressor.__init__">[docs]</a>
@@ -168,6 +204,7 @@
         <span class="n">lump</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"none"</span><span class="p">,</span> <span class="s2">"rank"</span><span class="p">,</span> <span class="s2">"order"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"none"</span><span class="p">,</span>
         <span class="n">mode</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"cholesky"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">,</span> <span class="s2">"svd"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">encoders</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NumericEncoder</span> <span class="o">|</span> <span class="n">FactorEncoder</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">feature_names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">verbose</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="p">):</span>
@@ -183,6 +220,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">lump</span> <span class="o">=</span> <span class="n">lump</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">mode</span> <span class="o">=</span> <span class="n">mode</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="n">method</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">encoders</span> <span class="o">=</span> <span class="n">encoders</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">feature_names</span> <span class="o">=</span> <span class="n">feature_names</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">verbose</span> <span class="o">=</span> <span class="n">verbose</span></div>
 
@@ -196,6 +234,7 @@
         <span class="k">return</span> <span class="n">k</span><span class="p">,</span> <span class="n">k</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">sample_weight</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MIDRegressor</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fit the MID model to predictors ``X`` and target ``y``."""</span>
         <span class="n">X_df</span> <span class="o">=</span> <span class="n">_to_dataframe</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">feature_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">feature_names</span><span class="p">)</span>
         <span class="n">y_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">y_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">y_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
@@ -223,34 +262,49 @@
             <span class="n">interactions</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">interactions</span><span class="p">,</span>
         <span class="p">)</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbose</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">] Fitting </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">terms_</span><span class="p">)</span><span class="si">}</span><span class="s2"> terms on "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">X_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> samples (centering='</span><span class="si">{</span><span class="n">centering_eff</span><span class="si">}</span><span class="s2">', mode=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">mode</span><span class="si">}</span><span class="s2">, method='</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">')..."</span>
+            <span class="p">)</span>
+
         <span class="n">k_main_type</span><span class="p">,</span> <span class="n">k_inter_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parse_kernel_type</span><span class="p">()</span>
         <span class="n">used_main</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">terms_</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">t</span><span class="p">}</span>
         <span class="n">used_inter</span> <span class="o">=</span> <span class="p">{</span><span class="n">tag</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">terms_</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">t</span> <span class="k">for</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)}</span>
+        <span class="n">custom_enc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoders</span> <span class="ow">or</span> <span class="p">{}</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">main_encoders_</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NumericEncoder</span> <span class="o">|</span> <span class="n">FactorEncoder</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NumericEncoder</span> <span class="o">|</span> <span class="n">FactorEncoder</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">feature_names_in_</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">used_main</span> <span class="ow">or</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">used_inter</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">main_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">make_encoder</span><span class="p">(</span>
-                    <span class="n">X_df</span><span class="p">[</span><span class="n">col</span><span class="p">],</span>
-                    <span class="n">name</span><span class="o">=</span><span class="n">col</span><span class="p">,</span>
-                    <span class="n">k</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">params_main</span><span class="p">,</span>
-                    <span class="n">kernel_type</span><span class="o">=</span><span class="n">k_main_type</span><span class="p">,</span>
-                    <span class="n">split</span><span class="o">=</span><span class="n">split_eff</span><span class="p">,</span>
-                    <span class="n">lump</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">lump</span><span class="p">,</span>
-                    <span class="n">weights</span><span class="o">=</span><span class="n">w_arr</span><span class="p">,</span>
-                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">custom_enc</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">main_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">custom_enc</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">main_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">make_encoder</span><span class="p">(</span>
+                        <span class="n">X_df</span><span class="p">[</span><span class="n">col</span><span class="p">],</span>
+                        <span class="n">name</span><span class="o">=</span><span class="n">col</span><span class="p">,</span>
+                        <span class="n">k</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">params_main</span><span class="p">,</span>
+                        <span class="n">kernel_type</span><span class="o">=</span><span class="n">k_main_type</span><span class="p">,</span>
+                        <span class="n">split</span><span class="o">=</span><span class="n">split_eff</span><span class="p">,</span>
+                        <span class="n">lump</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">lump</span><span class="p">,</span>
+                        <span class="n">weights</span><span class="o">=</span><span class="n">w_arr</span><span class="p">,</span>
+                    <span class="p">)</span>
             <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">used_inter</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">make_encoder</span><span class="p">(</span>
-                    <span class="n">X_df</span><span class="p">[</span><span class="n">col</span><span class="p">],</span>
-                    <span class="n">name</span><span class="o">=</span><span class="n">col</span><span class="p">,</span>
-                    <span class="n">k</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">params_inter</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">params_inter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">10</span><span class="p">,</span>
-                    <span class="n">kernel_type</span><span class="o">=</span><span class="n">k_inter_type</span><span class="p">,</span>
-                    <span class="n">split</span><span class="o">=</span><span class="n">split_eff</span><span class="p">,</span>
-                    <span class="n">lump</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">lump</span><span class="p">,</span>
-                    <span class="n">weights</span><span class="o">=</span><span class="n">w_arr</span><span class="p">,</span>
-                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">custom_enc</span> <span class="ow">and</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">used_main</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">custom_enc</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
+                <span class="k">elif</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">:inter"</span> <span class="ow">in</span> <span class="n">custom_enc</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">custom_enc</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">:inter"</span><span class="p">]</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">make_encoder</span><span class="p">(</span>
+                        <span class="n">X_df</span><span class="p">[</span><span class="n">col</span><span class="p">],</span>
+                        <span class="n">name</span><span class="o">=</span><span class="n">col</span><span class="p">,</span>
+                        <span class="n">k</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">params_inter</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">params_inter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">10</span><span class="p">,</span>
+                        <span class="n">kernel_type</span><span class="o">=</span><span class="n">k_inter_type</span><span class="p">,</span>
+                        <span class="n">split</span><span class="o">=</span><span class="n">split_eff</span><span class="p">,</span>
+                        <span class="n">lump</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">lump</span><span class="p">,</span>
+                        <span class="n">weights</span><span class="o">=</span><span class="n">w_arr</span><span class="p">,</span>
+                    <span class="p">)</span>
 
         <span class="n">blocks</span> <span class="o">=</span> <span class="n">build_design_blocks</span><span class="p">(</span>
             <span class="n">terms</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">terms_</span><span class="p">,</span>
@@ -301,6 +355,10 @@
             <span class="n">ss_res_resp</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">w_arr</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">y_arr</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">fitted_values_</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_outputs_</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">w_arr</span> <span class="o">*</span> <span class="p">(</span><span class="n">y_arr</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">fitted_values_</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span>
             <span class="n">ratio_resp</span> <span class="o">=</span> <span class="n">ss_res_resp</span> <span class="o">/</span> <span class="n">ss_tot_resp</span> <span class="k">if</span> <span class="n">ss_tot_resp</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">ratio_</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"working"</span><span class="p">:</span> <span class="n">ratio_work</span><span class="p">,</span> <span class="s2">"response"</span><span class="p">:</span> <span class="n">ratio_resp</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbose</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">r_msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ratio_work</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ratio_</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"working=</span><span class="si">{</span><span class="n">ratio_work</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">] Done (uninterpreted_ratio=</span><span class="si">{</span><span class="n">r_msg</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">is_fitted_</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="bp">self</span>
@@ -357,11 +415,11 @@
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid output_type '</span><span class="si">{</span><span class="n">output_type</span><span class="si">}</span><span class="s2">'."</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Predict target values for new data X using the fitted MID model."""</span>
+<span class="w">        </span><span class="sd">"""Predict target values for new data ``X``."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_internal</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">output_type</span><span class="o">=</span><span class="s2">"response"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">predict_terms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">terms</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Predict the contribution of each term in link space for new data X."""</span>
+<span class="w">        </span><span class="sd">"""Predict the contribution of each term in link space for new data ``X``."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_internal</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">output_type</span><span class="o">=</span><span class="s2">"terms"</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">effect</span><span class="p">(</span>
@@ -420,6 +478,7 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">main_encoders_</span><span class="p">[</span><span class="n">tag</span><span class="p">]</span> <span class="k">if</span> <span class="n">order</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">[</span><span class="n">tag</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">terms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">main_effects</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">interactions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return fitted term labels filtered by order."""</span>
         <span class="n">check_is_fitted</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">terms_</span><span class="p">:</span>
@@ -429,6 +488,7 @@
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">main_effects</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">term</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Extract the evaluated main-effect table for ``term``."""</span>
         <span class="n">check_is_fitted</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">enc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">main_encoders_</span><span class="p">[</span><span class="n">term</span><span class="p">]</span>
         <span class="n">df</span> <span class="o">=</span> <span class="n">enc</span><span class="o">.</span><span class="n">frame</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -441,6 +501,7 @@
         <span class="k">return</span> <span class="n">df</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">interactions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">term</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Extract the evaluated two-way interaction grid for ``term``."""</span>
         <span class="n">check_is_fitted</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">xtag</span><span class="p">,</span> <span class="n">ytag</span> <span class="o">=</span> <span class="n">term</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
         <span class="n">xfrm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">inter_encoders_</span><span class="p">[</span><span class="n">xtag</span><span class="p">]</span><span class="o">.</span><span class="n">frame</span>
@@ -460,6 +521,7 @@
         <span class="k">return</span> <span class="n">df</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_terms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return a concise text summary of the fitted MID model."""</span>
         <span class="n">check_is_fitted</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">r</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ratio_</span>
         <span class="n">ratio_str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"working=</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'working'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">, response=</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'response'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span>
@@ -530,9 +592,11 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ratio_</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">importance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MIDImportance</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compute term or variable importance (:class:`MIDImportance`)."""</span>
         <span class="k">return</span> <span class="n">MIDImportance</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">breakdown</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MIDBreakdown</span> <span class="o">|</span> <span class="n">MIDList</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compute local prediction breakdown(s) (:class:`MIDBreakdown` or :class:`MIDList`)."""</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
             <span class="n">by</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"by"</span><span class="p">,</span> <span class="s2">"term"</span><span class="p">)</span>
@@ -542,29 +606,44 @@
         <span class="k">return</span> <span class="n">MIDBreakdown</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">conditional</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">variable</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MIDConditional</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compute Individual Conditional Expectations (:class:`MIDConditional`)."""</span>
         <span class="k">return</span> <span class="n">MIDConditional</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">variable</span><span class="o">=</span><span class="n">variable</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">sensitivity</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MIDSensitivity</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compute HOFD generalized sensitivity indices (:class:`MIDSensitivity`)."""</span>
         <span class="k">return</span> <span class="n">MIDSensitivity</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">shapley</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Compute MID-derived Shapley values (:class:`MIDShapley`)."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">shapley</span>
         <span class="k">return</span> <span class="n">shapley</span><span class="o">.</span><span class="n">MIDShapley</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">plot</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">plot</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">terms</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Plot MID component functions with Matplotlib."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">plotting</span>
-        <span class="k">return</span> <span class="n">plotting</span><span class="o">.</span><span class="n">plot_effect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">plotting</span><span class="o">.</span><span class="n">plot_effect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">plotnine</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">plotnine</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">terms</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Plot MID component functions with plotnine."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">plotting</span>
-        <span class="k">return</span> <span class="n">plotting</span><span class="o">.</span><span class="n">plotnine_effect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">plotting</span><span class="o">.</span><span class="n">plotnine_effect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="MIDExplainer">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDExplainer.html#midlearn.MIDExplainer">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDExplainer</span><span class="p">(</span><span class="n">MIDRegressor</span><span class="p">,</span> <span class="n">MetaEstimatorMixin</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Surrogate Maximum Interpretation Decomposition explainer."""</span>
+<span class="w">    </span><span class="sd">"""Surrogate Maximum Interpretation Decomposition explainer.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    estimator : estimator or callable</span>
+<span class="sd">        Fitted black-box model (scikit-learn compatible or plain ``Callable``).</span>
+<span class="sd">    target_classes : str, list of str, or None, default=None</span>
+<span class="sd">        Target class label(s) when explaining a classifier.</span>
+<span class="sd">    params_main, params_inter, penalty, link, kernel_type, model_terms, interactions, split, centering, lump, mode, method, encoders, feature_names, verbose</span>
+<span class="sd">        Passed to :class:`MIDRegressor`.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDExplainer.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDExplainer.html#midlearn.MIDExplainer.__init__">[docs]</a>
@@ -584,6 +663,7 @@
         <span class="n">lump</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"none"</span><span class="p">,</span> <span class="s2">"rank"</span><span class="p">,</span> <span class="s2">"order"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"none"</span><span class="p">,</span>
         <span class="n">mode</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto"</span><span class="p">,</span> <span class="s2">"cholesky"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">,</span> <span class="s2">"svd"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">encoders</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NumericEncoder</span> <span class="o">|</span> <span class="n">FactorEncoder</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">feature_names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">verbose</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="p">):</span>
@@ -607,6 +687,7 @@
             <span class="n">lump</span><span class="o">=</span><span class="n">lump</span><span class="p">,</span>
             <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
             <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
+            <span class="n">encoders</span><span class="o">=</span><span class="n">encoders</span><span class="p">,</span>
             <span class="n">feature_names</span><span class="o">=</span><span class="n">feature_names</span><span class="p">,</span>
             <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
         <span class="p">)</span></div>
@@ -634,9 +715,10 @@
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">estimator</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sample_weight</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MIDExplainer</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fit the surrogate MID model to predictions from ``estimator``."""</span>
         <span class="k">if</span> <span class="n">y</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbose</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="nb">print</span><span class="p">(</span><span class="s2">"Generating predictions from the estimator..."</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">verbose</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">] Generating target predictions from estimator..."</span><span class="p">)</span>
             <span class="n">y</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_y_estimator</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">link</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">link</span> <span class="o">=</span> <span class="s2">"logit"</span> <span class="k">if</span> <span class="n">is_classifier</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">estimator</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"identity"</span>
@@ -645,6 +727,7 @@
         <span class="k">return</span> <span class="bp">self</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fidelity_score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sample_weight</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compute R-squared fidelity between the black-box estimator and surrogate."""</span>
         <span class="n">check_is_fitted</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">y</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">y</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict_y_estimator</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
@@ -655,7 +738,21 @@
 <div class="viewcode-block" id="MIDImportance">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDImportance.html#midlearn.MIDImportance">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDImportance</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""MID Importance."""</span>
+<span class="w">    </span><span class="sd">"""Term and Variable Importance.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    estimator : MIDRegressor or MIDExplainer</span>
+<span class="sd">        Fitted MID model.</span>
+<span class="sd">    data : pandas.DataFrame or None, default=None</span>
+<span class="sd">        Evaluation data. Uses training data if ``None``.</span>
+<span class="sd">    measure : {'rmse', 'mae', 'variance'}, default='rmse'</span>
+<span class="sd">        Importance aggregation metric.</span>
+<span class="sd">    by : {'term', 'variable'}, default='term'</span>
+<span class="sd">        Aggregate by model term or by individual variable.</span>
+<span class="sd">    target : int, default=0</span>
+<span class="sd">        Target output index for multi-output models.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDImportance.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDImportance.html#midlearn.MIDImportance.__init__">[docs]</a>
@@ -730,7 +827,21 @@
 <div class="viewcode-block" id="MIDBreakdown">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDBreakdown.html#midlearn.MIDBreakdown">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDBreakdown</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""MID Breakdown for a single prediction."""</span>
+<span class="w">    </span><span class="sd">"""Prediction Breakdowns.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    estimator : MIDRegressor or MIDExplainer</span>
+<span class="sd">        Fitted MID model.</span>
+<span class="sd">    data : pandas.DataFrame or None, default=None</span>
+<span class="sd">        Evaluation data. Uses training data if ``None``.</span>
+<span class="sd">    row : int or None, default=None</span>
+<span class="sd">        0-based row index to explain. Defaults to ``0``.</span>
+<span class="sd">    by : {'term', 'variable'}, default='term'</span>
+<span class="sd">        Decompose by model term or by individual variable.</span>
+<span class="sd">    target : int, default=0</span>
+<span class="sd">        Target output index for multi-output models.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDBreakdown.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDBreakdown.html#midlearn.MIDBreakdown.__init__">[docs]</a>
@@ -793,7 +904,25 @@
 <div class="viewcode-block" id="MIDConditional">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDConditional.html#midlearn.MIDConditional">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDConditional</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""MID Individual Conditional Expectations (ICE)."""</span>
+<span class="w">    </span><span class="sd">"""Conditional Expectations.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    estimator : MIDRegressor or MIDExplainer</span>
+<span class="sd">        Fitted MID model.</span>
+<span class="sd">    variable : str</span>
+<span class="sd">        Feature name for ICE evaluation.</span>
+<span class="sd">    pred_type : {'response', 'link'}, default='response'</span>
+<span class="sd">        Prediction scale.</span>
+<span class="sd">    data : pandas.DataFrame or None, default=None</span>
+<span class="sd">        Evaluation data. Uses training data if ``None``.</span>
+<span class="sd">    n_points : int, default=25</span>
+<span class="sd">        Number of grid points for numeric features.</span>
+<span class="sd">    keep_effects : bool, default=True</span>
+<span class="sd">        Whether to store term-level ICE contributions.</span>
+<span class="sd">    target : int, default=0</span>
+<span class="sd">        Target output index for multi-output models.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDConditional.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDConditional.html#midlearn.MIDConditional.__init__">[docs]</a>
@@ -877,7 +1006,21 @@
 <div class="viewcode-block" id="MIDSensitivity">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDSensitivity.html#midlearn.MIDSensitivity">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDSensitivity</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""HOFD Generalized Sensitivity Indices (S = SU + SC) for MID models."""</span>
+<span class="w">    </span><span class="sd">"""Sensitivity Indices.</span>
+
+<span class="sd">    Computes HOFD generalized sensitivity indices (``S = SU + SC``).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    estimator : MIDRegressor or MIDExplainer</span>
+<span class="sd">        Fitted MID model.</span>
+<span class="sd">    data : pandas.DataFrame or None, default=None</span>
+<span class="sd">        Evaluation data. Uses training data if ``None``.</span>
+<span class="sd">    by : {'term', 'variable'}, default='term'</span>
+<span class="sd">        Aggregate by model term or by individual variable.</span>
+<span class="sd">    target : int, default=0</span>
+<span class="sd">        Target output index for multi-output models.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDSensitivity.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDSensitivity.html#midlearn.MIDSensitivity.__init__">[docs]</a>
@@ -911,7 +1054,6 @@
             <span class="n">orders</span> <span class="o">=</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">))</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">terms</span><span class="p">]</span>
 
         <span class="n">M</span> <span class="o">=</span> <span class="n">df_eval</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="c1"># Weighted centering of each component</span>
         <span class="n">means</span> <span class="o">=</span> <span class="n">w</span> <span class="o">@</span> <span class="n">M</span>
         <span class="n">M_c</span> <span class="o">=</span> <span class="n">M</span> <span class="o">-</span> <span class="n">means</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">eta_c</span> <span class="o">=</span> <span class="n">M_c</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -922,7 +1064,6 @@
             <span class="n">sc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">M_c</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">M_c</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Covariance matrix among components</span>
             <span class="n">cov</span> <span class="o">=</span> <span class="p">(</span><span class="n">M_c</span> <span class="o">*</span> <span class="n">w</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">M_c</span>
             <span class="n">var_k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span>
             <span class="n">cov_total_k</span> <span class="o">=</span> <span class="n">cov</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -959,7 +1100,15 @@
 <div class="viewcode-block" id="MIDList">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDList.html#midlearn.MIDList">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MIDList</span><span class="p">(</span><span class="n">Sequence</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Collection container for multiple MID models or post-hoc evaluation objects (midlist)."""</span>
+<span class="w">    </span><span class="sd">"""Collection container for multiple MID objects.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    items : sequence or dict</span>
+<span class="sd">        MID models or post-hoc evaluation objects to bundle.</span>
+<span class="sd">    labels : list of str or None, default=None</span>
+<span class="sd">        Optional labels when ``items`` is a sequence.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="MIDList.__init__">
 <a class="viewcode-back" href="../../pythonapi/midlearn.MIDList.html#midlearn.MIDList.__init__">[docs]</a>

@@ -1,0 +1,37 @@
+﻿midlearn.FactorEncoder
+======================
+
+.. currentmodule:: midlearn
+
+.. autoclass:: FactorEncoder
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~FactorEncoder.__init__
+      ~FactorEncoder.encode_matrix
+      ~FactorEncoder.transform
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~FactorEncoder.n_params
+      ~FactorEncoder.type
+      ~FactorEncoder.name
+      ~FactorEncoder.olvs
+      ~FactorEncoder.lvs
+      ~FactorEncoder.mapping
+      ~FactorEncoder.ordered
+      ~FactorEncoder.frame
+   
+   

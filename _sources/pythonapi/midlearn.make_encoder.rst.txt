@@ -1,0 +1,6 @@
+﻿midlearn.make\_encoder
+======================
+
+.. currentmodule:: midlearn
+
+.. autofunction:: make_encoder
