@@ -535,15 +535,25 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         from . import shapley
         return shapley.MIDShapley(estimator=self, data=data)
 
-    def plot(self, terms: str | list[str] | None = None, **kwargs):
+    def plot(
+        self,
+        terms: str | list[str] | None = None,
+        limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        **kwargs,
+    ):
         """Plot MID component functions with Matplotlib."""
         from . import plotting
-        return plotting.plot_effect(self, terms=terms, **kwargs)
+        return plotting.plot_effect(self, terms=terms, limits=limits, **kwargs)
 
-    def plotnine(self, terms: str | list[str] | None = None, **kwargs):
+    def plotnine(
+        self,
+        terms: str | list[str] | None = None,
+        limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        **kwargs,
+    ):
         """Plot MID component functions with plotnine."""
         from . import plotting
-        return plotting.plotnine_effect(self, terms=terms, **kwargs)
+        return plotting.plotnine_effect(self, terms=terms, limits=limits, **kwargs)
 
 
 class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
@@ -654,7 +664,7 @@ class MIDImportance:
         Fitted MID model.
     data : pandas.DataFrame or None, default=None
         Evaluation data. Uses training data if ``None``.
-    measure : {'rmse', 'mae', 'variance'}, default='rmse'
+    measure : {'mae', 'rmse', 'variance'}, default='mae'
         Importance aggregation metric.
     by : {'term', 'variable'}, default='term'
         Aggregate by model term or by individual variable.
@@ -666,7 +676,7 @@ class MIDImportance:
         self,
         estimator: MIDRegressor | MIDExplainer,
         data: pd.DataFrame | None = None,
-        measure: Literal["rmse", "mae", "variance"] = "rmse",
+        measure: Literal["mae", "rmse", "variance"] = "mae",
         by: Literal["term", "variable"] = "term",
         target: int = 0,
     ):

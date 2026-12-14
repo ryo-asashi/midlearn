@@ -23,7 +23,6 @@ from midlearn import (
     make_encoder,
     LinkFunction,
     colortheme,
-    color_theme,
     persp,
     set_option,
     get_option,
@@ -165,10 +164,23 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertIn("[MIDRegressor]", out)
         self.assertEqual(reg._encoder("x1", order=1).n_params, enc_x1.n_params)
 
-        # 2. Default terms=None plots all main effects in multi-panel grid
+        # 2. Default terms=None plots all main effects in multi-panel grid with shared limits
         axes_all = reg.plot()
         self.assertIsInstance(axes_all, np.ndarray)
         self.assertEqual(len(axes_all), 3)
+        self.assertEqual(axes_all[0].get_ylabel(), "effect")
+        self.assertEqual(axes_all[0].get_title(), "")
+        self.assertEqual(axes_all[0].get_ylim(), axes_all[1].get_ylim())
+        self.assertEqual(axes_all[0].get_ylim(), axes_all[2].get_ylim())
+
+        # Independent limits when limits=None
+        axes_indep = reg.plot(limits=None)
+        self.assertNotEqual(axes_indep[0].get_ylim(), axes_indep[2].get_ylim())
+
+        # 3D persp has no z-axis label
+        ax_3d = persp(reg, "x1:x2")
+        self.assertEqual(ax_3d.get_zlabel(), "")
+        self.assertEqual(ax_3d.get_title(), "")
 
         # 3. Explicit terms list
         axes_sub = reg.plot(terms=["x1", "x2"])
@@ -177,6 +189,7 @@ class TestMidlearnNative(unittest.TestCase):
 
         # 4. Heatmap importance axes sorted by descending total importance
         imp = reg.importance()
+        self.assertEqual(imp.measure, "mae")
         ax_hm = imp.plot(style="heatmap")
         xtick_labels = [t.get_text() for t in ax_hm.get_xticklabels()]
         # Main-effect order in imp.importance (excluding interactions)
@@ -189,7 +202,6 @@ class TestMidlearnNative(unittest.TestCase):
         plt.close("all")
 
     def test_colortheme_020_and_options(self):
-        self.assertIs(colortheme, color_theme)
         t1 = colortheme("azurerose_r@s?alpha=0.5")
         self.assertEqual(t1.theme_type, "sequential")
         pal = t1.palette(5)

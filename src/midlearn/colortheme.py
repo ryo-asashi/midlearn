@@ -65,10 +65,6 @@ _BUILTIN_THEMES: dict[str, tuple[str, list[str], dict]] = {
     "hcl": ("qualitative", [], {"direction": 1, "offset": 15.0}),
 }
 
-# Backward-compatible aliases
-_ALIASES = {"midr": "azurerose", "shap": "neon"}
-
-
 def _apply_alpha(hex_color: str, alpha: float | None) -> str:
     if alpha is None or alpha >= 1.0:
         return to_hex(hex_color, keep_alpha=False)
@@ -150,7 +146,7 @@ class colortheme:
             self.type = theme_type or "sequential"
         elif isinstance(theme, str):
             base, mode_override, is_rev, q_opts = _parse_theme_query(theme)
-            key = _ALIASES.get(base.lower(), base.lower())
+            key = base.lower()
             self._is_rev = is_rev
             if key in _BUILTIN_THEMES:
                 default_type, cols, def_opts = _BUILTIN_THEMES[key]
@@ -229,8 +225,6 @@ class colortheme:
         return f"<colortheme name='{self.name}' theme_type='{self.theme_type}'>"
 
 
-# Backward-compatible alias for 0.1.6
-color_theme = colortheme
 
 
 def scale_color_theme(theme: str | list[str] | colortheme, midpoint: float = 0, **kwargs):
