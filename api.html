@@ -151,7 +151,7 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDConditional.html#midlearn.MIDConditional" title="midlearn.MIDConditional"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDConditional</span></code></a>(estimator, variable[, ...])</p></td>
 <td><p>Conditional Expectations.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDSensitivity.html#midlearn.MIDSensitivity" title="midlearn.MIDSensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDSensitivity</span></code></a>(estimator[, data, by, target])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDSensitivity.html#midlearn.MIDSensitivity" title="midlearn.MIDSensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDSensitivity</span></code></a>(estimator[, data, by, ...])</p></td>
 <td><p>Sensitivity Indices.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDList.html#midlearn.MIDList" title="midlearn.MIDList"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDList</span></code></a>(items[, labels])</p></td>
@@ -170,7 +170,7 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_effect.html#midlearn.plot_effect" title="midlearn.plot_effect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_effect</span></code></a>(estimator[, terms, style, ...])</p></td>
 <td><p>Plot MID Component Functions.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.persp.html#midlearn.persp" title="midlearn.persp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persp</span></code></a>(estimator, term[, theme, intercept, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.persp.html#midlearn.persp" title="midlearn.persp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persp</span></code></a>(estimator[, terms, theme, intercept, ...])</p></td>
 <td><p>Perspective 3D Surface Plots of MID Component Functions.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_importance.html#midlearn.plot_importance" title="midlearn.plot_importance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_importance</span></code></a>(importance[, style, theme, ...])</p></td>
@@ -185,7 +185,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_sensitivity.html#midlearn.plot_sensitivity" title="midlearn.plot_sensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_sensitivity</span></code></a>(sensitivity[, theme, ...])</p></td>
 <td><p>Plot Sensitivity Indices.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_midlist.html#midlearn.plot_midlist" title="midlearn.plot_midlist"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_midlist</span></code></a>(midlist[, term, theme, ax])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_midlist.html#midlearn.plot_midlist" title="midlearn.plot_midlist"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_midlist</span></code></a>(midlist[, terms, theme, ...])</p></td>
 <td><p>Compare MID Collection Objects.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_shapley.html#midlearn.plot_shapley" title="midlearn.plot_shapley"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_shapley</span></code></a>(shapley[, style, instances, ...])</p></td>
@@ -220,13 +220,13 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.LinkFunction.html#midlearn.LinkFunction" title="midlearn.LinkFunction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LinkFunction</span></code></a>(name, forward, inverse)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.NumericEncoder.html#midlearn.NumericEncoder" title="midlearn.NumericEncoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NumericEncoder</span></code></a>(name, kernel_type, knots, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.NumericEncoder.html#midlearn.NumericEncoder" title="midlearn.NumericEncoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NumericEncoder</span></code></a>(name, basis, knots, breaks, frame)</p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.FactorEncoder.html#midlearn.FactorEncoder" title="midlearn.FactorEncoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FactorEncoder</span></code></a>(name, olvs, lvs, mapping, ...)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.make_encoder.html#midlearn.make_encoder" title="midlearn.make_encoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_encoder</span></code></a>(x, name[, k, kernel_type, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.make_encoder.html#midlearn.make_encoder" title="midlearn.make_encoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_encoder</span></code></a>(x, name[, k, basis, split, ...])</p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.get_option.html#midlearn.get_option" title="midlearn.get_option"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_option</span></code></a>(key[, default])</p></td>

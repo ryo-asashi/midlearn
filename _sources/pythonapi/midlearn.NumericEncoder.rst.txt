@@ -25,9 +25,10 @@
 
    .. autosummary::
    
+      ~NumericEncoder.bounds
       ~NumericEncoder.n_params
       ~NumericEncoder.name
-      ~NumericEncoder.kernel_type
+      ~NumericEncoder.basis
       ~NumericEncoder.knots
       ~NumericEncoder.breaks
       ~NumericEncoder.frame

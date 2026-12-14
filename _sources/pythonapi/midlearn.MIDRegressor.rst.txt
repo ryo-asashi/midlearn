@@ -17,13 +17,13 @@
       ~MIDRegressor.breakdown
       ~MIDRegressor.coef
       ~MIDRegressor.conditional
-      ~MIDRegressor.effect
       ~MIDRegressor.fit
       ~MIDRegressor.get_metadata_routing
       ~MIDRegressor.get_params
       ~MIDRegressor.importance
-      ~MIDRegressor.interactions
+      ~MIDRegressor.interaction_effects
       ~MIDRegressor.main_effects
+      ~MIDRegressor.persp
       ~MIDRegressor.plot
       ~MIDRegressor.plotnine
       ~MIDRegressor.predict

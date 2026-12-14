@@ -17,14 +17,14 @@
       ~MIDExplainer.breakdown
       ~MIDExplainer.coef
       ~MIDExplainer.conditional
-      ~MIDExplainer.effect
       ~MIDExplainer.fidelity_score
       ~MIDExplainer.fit
       ~MIDExplainer.get_metadata_routing
       ~MIDExplainer.get_params
       ~MIDExplainer.importance
-      ~MIDExplainer.interactions
+      ~MIDExplainer.interaction_effects
       ~MIDExplainer.main_effects
+      ~MIDExplainer.persp
       ~MIDExplainer.plot
       ~MIDExplainer.plotnine
       ~MIDExplainer.predict
