@@ -1,0 +1,616 @@
+# src/midlearn/api.py
+
+from __future__ import annotations
+from typing import Literal
+import warnings
+
+import numpy as np
+import pandas as pd
+
+try:
+    from sklearn.base import BaseEstimator, RegressorMixin, MetaEstimatorMixin, is_classifier
+    from sklearn.utils.validation import check_is_fitted
+    from sklearn.metrics import r2_score
+except ImportError:  # pragma: no cover - lightweight fallback when scikit-learn is absent
+    class BaseEstimator:
+        def get_params(self, deep: bool = True) -> dict:
+            import inspect
+            sig = inspect.signature(self.__init__)
+            return {k: getattr(self, k) for k in sig.parameters if k != "self"}
+
+        def set_params(self, **params):
+            for k, v in params.items():
+                setattr(self, k, v)
+            return self
+
+    class RegressorMixin:
+        pass
+
+    class MetaEstimatorMixin:
+        pass
+
+    def is_classifier(estimator) -> bool:
+        return getattr(estimator, "_estimator_type", None) == "classifier"
+
+    def check_is_fitted(estimator, attributes=None) -> None:
+        if not getattr(estimator, "is_fitted_", False):
+            raise RuntimeError(f"This {type(estimator).__name__} instance is not fitted yet.")
+
+    def r2_score(y_true, y_pred, sample_weight=None) -> float:
+        y_t = np.asarray(y_true, dtype=float)
+        y_p = np.asarray(y_pred, dtype=float)
+        w = np.ones_like(y_t) if sample_weight is None else np.asarray(sample_weight, dtype=float)
+        y_mean = np.average(y_t, weights=w)
+        ss_res = np.sum(w * (y_t - y_p) ** 2)
+        ss_tot = np.sum(w * (y_t - y_mean) ** 2)
+        return float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 0.0
+
+from ._core import (
+    get_link,
+    make_encoder,
+    resolve_terms,
+    build_term_matrix,
+    build_design_blocks,
+    solve_mid_system,
+    NumericEncoder,
+    FactorEncoder,
+)
+
+
+def _to_dataframe(X, feature_names: list[str] | None = None) -> pd.DataFrame:
+    if isinstance(X, pd.DataFrame):
+        return X.copy()
+    arr = np.asarray(X)
+    if arr.ndim == 1:
+        arr = arr.reshape(-1, 1)
+    cols = feature_names if feature_names is not None else [f"x{i}" for i in range(arr.shape[1])]
+    return pd.DataFrame(arr, columns=cols)
+
+
+class MIDRegressor(BaseEstimator, RegressorMixin):
+    """Stand-alone Maximum Interpretation Decomposition (MID) regressor."""
+
+    def __init__(
+        self,
+        params_main: int | None = None,
+        params_inter: int | None = None,
+        penalty: float = 0.0,
+        link: str | None = None,
+        kernel_type: int | tuple[int, int] = 1,
+        model_terms: list[str] | str | None = None,
+        interactions: bool = False,
+        split: Literal["quantile", "uniform"] = "quantile",
+        centering: Literal["orthogonal", "nodal"] = "orthogonal",
+        lump: Literal["none", "rank", "order", "auto"] = "none",
+        mode: int = 1,
+        method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        verbose: int = 0,
+    ):
+        self.params_main = params_main
+        self.params_inter = params_inter
+        self.penalty = penalty
+        self.link = link
+        self.kernel_type = kernel_type
+        self.model_terms = model_terms
+        self.interactions = interactions
+        self.split = split
+        self.centering = centering
+        self.lump = lump
+        self.mode = mode
+        self.method = method
+        self.verbose = verbose
+
+    def _parse_kernel_type(self) -> tuple[int, int]:
+        if isinstance(self.kernel_type, (tuple, list)):
+            if len(self.kernel_type) == 1:
+                return int(self.kernel_type[0]), int(self.kernel_type[0])
+            return int(self.kernel_type[0]), int(self.kernel_type[1])
+        k = int(self.kernel_type)
+        return k, k
+
+    def fit(self, X, y, sample_weight=None) -> MIDRegressor:
+        X_df = _to_dataframe(X)
+        y_arr = np.asarray(y, dtype=float).ravel()
+        if len(X_df) != len(y_arr):
+            raise ValueError(f"X has {len(X_df)} samples, but y has {len(y_arr)}.")
+
+        if sample_weight is None:
+            w_arr = np.ones(len(y_arr), dtype=float)
+        else:
+            w_arr = np.asarray(sample_weight, dtype=float).ravel()
+            if len(w_arr) != len(y_arr):
+                raise ValueError("sample_weight length must match y.")
+
+        self.n_features_in_ = X_df.shape[1]
+        self.feature_names_in_ = list(X_df.columns)
+        self.link_ = get_link(self.link)
+        self.terms_ = resolve_terms(
+            self.feature_names_in_,
+            model_terms=self.model_terms,
+            interactions=self.interactions,
+        )
+
+        k_main_type, k_inter_type = self._parse_kernel_type()
+        used_main = {t for t in self.terms_ if ":" not in t}
+        used_inter = {tag for t in self.terms_ if ":" in t for tag in t.split(":")}
+
+        self.main_encoders_: dict[str, NumericEncoder | FactorEncoder] = {}
+        self.inter_encoders_: dict[str, NumericEncoder | FactorEncoder] = {}
+
+        for col in self.feature_names_in_:
+            if col in used_main or col in used_inter:
+                self.main_encoders_[col] = make_encoder(
+                    X_df[col],
+                    name=col,
+                    k=self.params_main,
+                    kernel_type=k_main_type,
+                    split=self.split,
+                    lump=self.lump,
+                    weights=w_arr,
+                )
+            if col in used_inter:
+                self.inter_encoders_[col] = make_encoder(
+                    X_df[col],
+                    name=col,
+                    k=self.params_inter if self.params_inter is not None else 10,
+                    kernel_type=k_inter_type,
+                    split=self.split,
+                    lump=self.lump,
+                    weights=w_arr,
+                )
+
+        blocks = build_design_blocks(
+            terms=self.terms_,
+            X_df=X_df,
+            weights=w_arr,
+            main_encoders=self.main_encoders_,
+            inter_encoders=self.inter_encoders_,
+            centering=self.centering,
+        )
+
+        y_work = self.link_.forward(y_arr)
+        sol = solve_mid_system(
+            blocks=blocks,
+            y=y_work,
+            weights=w_arr,
+            penalty=self.penalty,
+            mode=self.mode,
+            method=self.method,
+        )
+
+        self.intercept_ = sol.intercept
+        self.coefs_ = sol.coefs
+        self.weights_ = w_arr
+        self._train_X_ = X_df
+
+        term_cols = {b.term: b.X @ self.coefs_[b.term] for b in blocks}
+        self.fitted_matrix_ = pd.DataFrame(term_cols, index=X_df.index)
+        eta_hat = self.intercept_ + self.fitted_matrix_.sum(axis=1).to_numpy()
+        self.fitted_values_ = self.link_.inverse(eta_hat)
+        self.residuals_ = y_work - eta_hat
+
+        w_mean_work = np.average(y_work, weights=w_arr)
+        ss_tot_work = float(np.sum(w_arr * (y_work - w_mean_work) ** 2))
+        ss_res_work = float(np.sum(w_arr * (y_work - eta_hat) ** 2))
+        ratio_work = ss_res_work / ss_tot_work if ss_tot_work > 0 else 0.0
+
+        if self.link_.name == "identity":
+            self.ratio_ = ratio_work
+        else:
+            w_mean_resp = np.average(y_arr, weights=w_arr)
+            ss_tot_resp = float(np.sum(w_arr * (y_arr - w_mean_resp) ** 2))
+            ss_res_resp = float(np.sum(w_arr * (y_arr - self.fitted_values_) ** 2))
+            ratio_resp = ss_res_resp / ss_tot_resp if ss_tot_resp > 0 else 0.0
+            self.ratio_ = {"working": ratio_work, "response": ratio_resp}
+
+        self.is_fitted_ = True
+        return self
+
+    def _validate_X(self, X) -> pd.DataFrame:
+        check_is_fitted(self)
+        X_df = _to_dataframe(X, feature_names=self.feature_names_in_)
+        missing = set(self.feature_names_in_) - set(X_df.columns)
+        if missing:
+            raise ValueError(f"The following columns are missing: {sorted(missing)}")
+        return X_df[self.feature_names_in_]
+
+    def _predict_internal(
+        self,
+        X,
+        output_type: Literal["response", "link", "terms"] = "response",
+        terms: list[str] | None = None,
+    ) -> np.ndarray:
+        X_df = self._validate_X(X)
+        selected = self.terms_ if terms is None else list(terms)
+        term_preds = np.column_stack([
+            build_term_matrix(t, X_df, self.main_encoders_, self.inter_encoders_) @ self.coefs_[t]
+            for t in selected
+        ]) if selected else np.zeros((len(X_df), 0), dtype=float)
+
+        if output_type == "terms":
+            return term_preds
+        eta = self.intercept_ + term_preds.sum(axis=1)
+        if output_type == "link":
+            return eta
+        if output_type == "response":
+            return self.link_.inverse(eta)
+        raise ValueError(f"Invalid output_type '{output_type}'.")
+
+    def predict(self, X) -> np.ndarray:
+        """Predict target values for new data X using the fitted MID model."""
+        return self._predict_internal(X, output_type="response")
+
+    def predict_terms(self, X, terms: list[str] | None = None) -> np.ndarray:
+        """Predict the contribution of each term in link space for new data X."""
+        return self._predict_internal(X, output_type="terms", terms=terms)
+
+    def effect(
+        self,
+        term: str,
+        x: np.ndarray | pd.DataFrame | pd.Series,
+        y: np.ndarray | pd.Series | None = None,
+    ) -> np.ndarray:
+        """Evaluate a single MID component function for new data."""
+        check_is_fitted(self)
+        if term not in self.coefs_:
+            raise ValueError(f"Term '{term}' is not in the fitted model.")
+        tags = term.split(":")
+        if isinstance(x, pd.DataFrame):
+            X_eval = x
+        elif len(tags) == 1:
+            X_eval = pd.DataFrame({tags[0]: x})
+        else:
+            if y is None:
+                raise ValueError("Argument 'y' is required when 'x' is 1D for a 2-way interaction term.")
+            X_eval = pd.DataFrame({tags[0]: x, tags[1]: y})
+        B = build_term_matrix(term, X_eval, self.main_encoders_, self.inter_encoders_)
+        return B @ self.coefs_[term]
+
+    def _reframe(self, data: pd.DataFrame) -> pd.DataFrame:
+        X_df = self._validate_X(data).copy()
+        for col, enc in self.main_encoders_.items():
+            if isinstance(enc, FactorEncoder):
+                X_df[col] = enc.transform(X_df[col], lumped=True)
+        return X_df
+
+    def _encoder(self, tag: str, order: int = 1) -> NumericEncoder | FactorEncoder:
+        check_is_fitted(self)
+        return self.main_encoders_[tag] if order == 1 else self.inter_encoders_[tag]
+
+    def terms(self, main_effects: bool = True, interactions: bool = True) -> list[str]:
+        check_is_fitted(self)
+        out = []
+        for t in self.terms_:
+            is_inter = ":" in t
+            if (not is_inter and main_effects) or (is_inter and interactions):
+                out.append(t)
+        return out
+
+    def main_effects(self, term: str) -> pd.DataFrame:
+        check_is_fitted(self)
+        enc = self.main_encoders_[term]
+        df = enc.frame.copy()
+        df["mid"] = self.effect(term, df)
+        return df
+
+    def interactions(self, term: str) -> pd.DataFrame:
+        check_is_fitted(self)
+        xtag, ytag = term.split(":")
+        xfrm = self.inter_encoders_[xtag].frame
+        yfrm = self.inter_encoders_[ytag].frame
+        xidx = np.tile(np.arange(len(xfrm)), len(yfrm))
+        yidx = np.repeat(np.arange(len(yfrm)), len(xfrm))
+        df = pd.concat(
+            [xfrm.iloc[xidx].reset_index(drop=True), yfrm.iloc[yidx].reset_index(drop=True)],
+            axis=1,
+        )
+        df["mid"] = self.effect(term, df)
+        return df
+
+    @property
+    def intercept(self) -> float:
+        check_is_fitted(self)
+        return self.intercept_
+
+    @property
+    def weights(self) -> np.ndarray:
+        check_is_fitted(self)
+        return self.weights_
+
+    @property
+    def fitted_matrix(self) -> pd.DataFrame:
+        check_is_fitted(self)
+        return self.fitted_matrix_
+
+    @property
+    def fitted_values(self) -> np.ndarray:
+        check_is_fitted(self)
+        return self.fitted_values_
+
+    @property
+    def residuals(self) -> np.ndarray:
+        check_is_fitted(self)
+        return self.residuals_
+
+    @property
+    def ratio(self):
+        check_is_fitted(self)
+        return self.ratio_
+
+    def importance(self, **kwargs) -> MIDImportance:
+        return MIDImportance(estimator=self, **kwargs)
+
+    def breakdown(self, **kwargs) -> MIDBreakdown:
+        return MIDBreakdown(estimator=self, **kwargs)
+
+    def conditional(self, variable: str, **kwargs) -> MIDConditional:
+        return MIDConditional(estimator=self, variable=variable, **kwargs)
+
+    def shapley(self, data: pd.DataFrame):
+        from . import shapley
+        return shapley.MIDShapley(estimator=self, data=data)
+
+    def plot(self, *args, **kwargs):
+        from . import plotting
+        return plotting.plot_effect(self, *args, **kwargs)
+
+
+class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
+    """Surrogate Maximum Interpretation Decomposition explainer."""
+
+    def __init__(
+        self,
+        estimator,
+        target_classes: str | list[str] | None = None,
+        params_main: int | None = None,
+        params_inter: int | None = None,
+        penalty: float = 0.0,
+        link: str | None = None,
+        kernel_type: int | tuple[int, int] = 1,
+        model_terms: list[str] | str | None = None,
+        interactions: bool = False,
+        split: Literal["quantile", "uniform"] = "quantile",
+        centering: Literal["orthogonal", "nodal"] = "orthogonal",
+        lump: Literal["none", "rank", "order", "auto"] = "none",
+        mode: int = 1,
+        method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        verbose: int = 0,
+    ):
+        self.estimator = estimator
+        self.target_classes = target_classes
+        if not is_classifier(self.estimator) and self.target_classes is not None:
+            warnings.warn(
+                "'target_classes' is specified but will be ignored because the estimator is not a classifier.",
+                UserWarning,
+            )
+        super().__init__(
+            params_main=params_main,
+            params_inter=params_inter,
+            penalty=penalty,
+            link=link,
+            kernel_type=kernel_type,
+            model_terms=model_terms,
+            interactions=interactions,
+            split=split,
+            centering=centering,
+            lump=lump,
+            mode=mode,
+            method=method,
+            verbose=verbose,
+        )
+
+    def _predict_y_estimator(self, X) -> np.ndarray:
+        if is_classifier(self.estimator):
+            if not hasattr(self.estimator, "predict_proba"):
+                raise TypeError("The provided estimator must have a 'predict_proba' method.")
+            probas = self.estimator.predict_proba(X)
+            if self.target_classes is not None:
+                if not hasattr(self.estimator, "classes_"):
+                    raise TypeError("Estimator must have a 'classes_' attribute to use 'target_classes'.")
+                class_labels = np.asarray(self.estimator.classes_)
+                targets = self.target_classes if isinstance(self.target_classes, list) else [self.target_classes]
+                target_indices = np.where(np.isin(class_labels, targets))[0]
+                if len(target_indices) != len(set(targets)):
+                    raise ValueError("The 'target_classes' were not appropriately found in the estimator's classes.")
+                return probas[:, target_indices].sum(axis=1)
+            return 1.0 - probas[:, 0]
+        if not hasattr(self.estimator, "predict"):
+            raise TypeError("The provided estimator must have a 'predict' method.")
+        return self.estimator.predict(X)
+
+    def fit(self, X, y=None, sample_weight=None) -> MIDExplainer:
+        if y is None:
+            if self.verbose > 0:
+                print("Generating predictions from the estimator...")
+            y = self._predict_y_estimator(X)
+        super().fit(X=X, y=y, sample_weight=sample_weight)
+        self.estimator_ = self.estimator
+        return self
+
+    def fidelity_score(self, X, y=None, sample_weight=None) -> float:
+        check_is_fitted(self)
+        if y is None:
+            y = self._predict_y_estimator(X)
+        return r2_score(y_true=y, y_pred=self.predict(X), sample_weight=sample_weight)
+
+
+class MIDImportance:
+    """MID Importance."""
+
+    def __init__(
+        self,
+        estimator: MIDRegressor | MIDExplainer,
+        data: pd.DataFrame | None = None,
+        measure: Literal["rmse", "mae", "variance"] = "rmse",
+        by: Literal["term", "variable"] = "term",
+    ):
+        check_is_fitted(estimator)
+        eval_df = estimator._train_X_ if data is None else estimator._validate_X(data)
+        terms = estimator.terms()
+        preds = pd.DataFrame(
+            estimator._predict_internal(eval_df, output_type="terms", terms=terms),
+            columns=terms,
+            index=eval_df.index,
+        )
+
+        if by == "variable":
+            xvars = list(dict.fromkeys(tag for t in terms for tag in t.split(":")))
+            var_preds = pd.DataFrame(0.0, index=preds.index, columns=xvars)
+            for t in terms:
+                tags = t.split(":")
+                for tag in tags:
+                    var_preds[tag] += preds[t] / len(tags)
+            preds_eval = var_preds
+            orders = [1] * len(xvars)
+        else:
+            preds_eval = preds
+            orders = [len(t.split(":")) for t in terms]
+
+        scores = []
+        for col in preds_eval.columns:
+            vals = preds_eval[col].to_numpy()
+            if measure == "rmse":
+                score = float(np.sqrt(np.mean(vals ** 2)))
+            elif measure == "mae":
+                score = float(np.mean(np.abs(vals)))
+            elif measure == "variance":
+                score = float(np.var(vals))
+            else:
+                raise ValueError(f"Unsupported measure '{measure}'.")
+            scores.append(score)
+
+        imp_df = pd.DataFrame({
+            "term": list(preds_eval.columns),
+            "order": orders,
+            "importance": scores,
+        }).sort_values("importance", ascending=False, ignore_index=True)
+
+        self.importance = imp_df
+        self.predictions = preds_eval
+        self.measure = measure
+
+    def terms(self, **kwargs) -> list[str]:
+        return self.importance["term"].tolist()
+
+    def plot(self, *args, **kwargs):
+        from . import plotting
+        return plotting.plot_importance(self, *args, **kwargs)
+
+
+class MIDBreakdown:
+    """MID Breakdown for a single prediction."""
+
+    def __init__(
+        self,
+        estimator: MIDRegressor | MIDExplainer,
+        data: pd.DataFrame | None = None,
+        row: int | None = None,
+        by: Literal["term", "variable"] = "term",
+    ):
+        check_is_fitted(estimator)
+        src = estimator._train_X_ if data is None else estimator._validate_X(data)
+        row_idx = 0 if row is None else int(row)
+        one_row = src.iloc[[row_idx]].copy()
+
+        terms = estimator.terms()
+        contribs = estimator._predict_internal(one_row, output_type="terms", terms=terms)[0]
+
+        if by == "variable":
+            xvars = list(dict.fromkeys(tag for t in terms for tag in t.split(":")))
+            agg = {v: 0.0 for v in xvars}
+            for t, val in zip(terms, contribs):
+                tags = t.split(":")
+                for tag in tags:
+                    agg[tag] += float(val) / len(tags)
+            brk_df = pd.DataFrame({"term": list(agg.keys()), "mid": list(agg.values())})
+        else:
+            brk_df = pd.DataFrame({"term": terms, "mid": contribs.astype(float)})
+
+        brk_df = brk_df.reindex(brk_df["mid"].abs().sort_values(ascending=False).index).reset_index(drop=True)
+
+        self.breakdown = brk_df
+        self.data = one_row
+        self.intercept = float(estimator.intercept_)
+        eta = self.intercept + float(contribs.sum())
+        self.prediction = float(estimator.link_.inverse(np.array([eta]))[0])
+
+    def terms(self, **kwargs) -> list[str]:
+        return self.breakdown["term"].tolist()
+
+    def plot(self, *args, **kwargs):
+        from . import plotting
+        return plotting.plot_breakdown(self, *args, **kwargs)
+
+
+class MIDConditional:
+    """MID Individual Conditional Expectations (ICE)."""
+
+    def __init__(
+        self,
+        estimator: MIDRegressor | MIDExplainer,
+        variable: str,
+        pred_type: Literal["response", "link"] = "response",
+        data: pd.DataFrame | None = None,
+        n_points: int = 25,
+        keep_effects: bool = True,
+    ):
+        check_is_fitted(estimator)
+        if variable not in estimator.feature_names_in_:
+            raise ValueError(f"Variable '{variable}' not found in fitted features.")
+        obs_src = (estimator._train_X_ if data is None else estimator._validate_X(data)).copy()
+        obs_src = obs_src.reset_index(drop=True)
+        obs_src[".id"] = np.arange(len(obs_src))
+
+        enc = estimator.main_encoders_.get(variable) or estimator.inter_encoders_.get(variable)
+        if isinstance(enc, NumericEncoder):
+            col_vals = obs_src[variable].to_numpy(dtype=float)
+            uniq = np.unique(col_vals[~np.isnan(col_vals)])
+            if len(uniq) <= n_points:
+                values = uniq
+            else:
+                values = np.quantile(col_vals[~np.isnan(col_vals)], np.linspace(0.0, 1.0, n_points))
+                values = np.unique(values)
+        elif isinstance(enc, FactorEncoder):
+            values = np.array(enc.lvs, dtype=object)
+        else:
+            values = np.unique(obs_src[variable])
+
+        obs_yhat = estimator._predict_internal(obs_src[estimator.feature_names_in_], output_type=pred_type)
+        obs_df = obs_src.copy()
+        obs_df["yhat"] = obs_yhat
+
+        repeated = obs_src.loc[np.repeat(obs_src.index.to_numpy(), len(values))].reset_index(drop=True)
+        repeated[variable] = np.tile(values, len(obs_src))
+        con_yhat = estimator._predict_internal(repeated[estimator.feature_names_in_], output_type=pred_type)
+
+        con_df = pd.DataFrame({
+            ".id": repeated[".id"],
+            variable: repeated[variable],
+            "yhat": con_yhat,
+        })
+
+        self.observed_effects = None
+        self.conditional_effects = None
+        if keep_effects:
+            rel_terms = [t for t in estimator.terms() if variable in t.split(":")]
+            if rel_terms:
+                obs_eff = estimator._predict_internal(
+                    obs_src[estimator.feature_names_in_], output_type="terms", terms=rel_terms
+                )
+                con_eff = estimator._predict_internal(
+                    repeated[estimator.feature_names_in_], output_type="terms", terms=rel_terms
+                )
+                self.observed_effects = pd.DataFrame(obs_eff, columns=rel_terms)
+                self.conditional_effects = pd.DataFrame(con_eff, columns=rel_terms)
+
+        self.variable = variable
+        self.observed = obs_df
+        self.conditional = con_df
+        self.values = values
+
+    def terms(self, **kwargs) -> list[str]:
+        return list(self.observed_effects.columns) if self.observed_effects is not None else []
+
+    def plot(self, *args, **kwargs):
+        from . import plotting
+        return plotting.plot_conditional(self, *args, **kwargs)

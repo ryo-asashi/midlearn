@@ -1,0 +1,230 @@
+# src/midlearn/_core/encoding.py
+
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Literal
+import numpy as np
+import pandas as pd
+
+
+def _is_numeric_series(s: pd.Series) -> bool:
+    return (
+        pd.api.types.is_numeric_dtype(s)
+        and not pd.api.types.is_bool_dtype(s)
+        and not isinstance(s.dtype, pd.CategoricalDtype)
+    )
+
+
+@dataclass
+class NumericEncoder:
+    name: str
+    kernel_type: int  # 1 = piecewise linear, 0 = step function (constant)
+    knots: np.ndarray  # knots (linear) or bin midpoints (constant)
+    breaks: np.ndarray  # bin edges for constant; same as knots for linear
+    frame: pd.DataFrame
+    type: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.type = "linear" if self.kernel_type == 1 else "constant"
+
+    @property
+    def n_params(self) -> int:
+        return len(self.knots)
+
+    def transform(self, x: pd.Series | np.ndarray, lumped: bool = True) -> np.ndarray:
+        return np.asarray(x, dtype=float)
+
+    def encode_matrix(self, x: pd.Series | np.ndarray) -> np.ndarray:
+        arr = np.asarray(x, dtype=float)
+        n = len(arr)
+        m = self.n_params
+        B = np.zeros((n, m), dtype=float)
+        if m == 1:
+            B[:, 0] = 1.0
+            return B
+
+        if self.kernel_type == 1:
+            idx = np.clip(np.searchsorted(self.knots, arr, side="right") - 1, 0, m - 2)
+            t0 = self.knots[idx]
+            t1 = self.knots[idx + 1]
+            denom = np.where(t1 > t0, t1 - t0, 1.0)
+            w1 = np.clip((arr - t0) / denom, 0.0, 1.0)
+            w0 = 1.0 - w1
+            rows = np.arange(n)
+            B[rows, idx] = w0
+            B[rows, idx + 1] += w1
+        else:
+            # Step function: m bins defined by breaks of length m + 1
+            inner_breaks = self.breaks[1:-1]
+            idx = np.clip(np.searchsorted(inner_breaks, arr, side="right"), 0, m - 1)
+            B[np.arange(n), idx] = 1.0
+        return B
+
+
+@dataclass
+class FactorEncoder:
+    name: str
+    olvs: list[str]
+    lvs: list[str]
+    mapping: dict[str, str]
+    ordered: bool
+    frame: pd.DataFrame
+    type: str = "factor"
+
+    @property
+    def n_params(self) -> int:
+        return len(self.lvs)
+
+    def transform(self, x: pd.Series | np.ndarray, lumped: bool = True) -> pd.Categorical:
+        s = pd.Series(x).astype(str)
+        if lumped:
+            mapped = s.map(lambda v: self.mapping.get(v, self.lvs[-1]))
+            return pd.Categorical(mapped, categories=self.lvs, ordered=self.ordered)
+        return pd.Categorical(s, categories=self.olvs, ordered=self.ordered)
+
+    def encode_matrix(self, x: pd.Series | np.ndarray) -> np.ndarray:
+        s = pd.Series(x).astype(str)
+        n = len(s)
+        m = self.n_params
+        lv_to_idx = {lv: i for i, lv in enumerate(self.lvs)}
+        B = np.zeros((n, m), dtype=float)
+        for i, val in enumerate(s):
+            mapped = self.mapping.get(val)
+            if mapped is not None and mapped in lv_to_idx:
+                B[i, lv_to_idx[mapped]] = 1.0
+        return B
+
+
+def make_encoder(
+    x: pd.Series,
+    name: str,
+    k: int | None = None,
+    kernel_type: int = 1,
+    split: Literal["quantile", "uniform"] = "quantile",
+    lump: Literal["none", "rank", "order", "auto"] = "none",
+    others: str = "others",
+    sep: str = ">",
+    weights: np.ndarray | None = None,
+) -> NumericEncoder | FactorEncoder:
+    if _is_numeric_series(x):
+        arr = np.asarray(x, dtype=float)
+        valid = arr[~np.isnan(arr)]
+        if len(valid) == 0:
+            raise ValueError(f"Feature '{name}' contains only NaN values.")
+        uniq = np.unique(valid)
+        xmin, xmax = float(uniq[0]), float(uniq[-1])
+
+        if kernel_type == 1:
+            k_eff = 25 if k is None else max(2, int(k))
+            if len(uniq) <= k_eff:
+                knots = uniq
+            elif split == "quantile":
+                knots = np.unique(np.quantile(valid, np.linspace(0.0, 1.0, k_eff)))
+            else:
+                knots = np.linspace(xmin, xmax, k_eff)
+            breaks = knots
+            frame = pd.DataFrame({
+                name: knots,
+                f"{name}_min": knots,
+                f"{name}_max": knots,
+                f"{name}_levels": np.arange(1, len(knots) + 1),
+            })
+            return NumericEncoder(
+                name=name,
+                kernel_type=1,
+                knots=knots,
+                breaks=breaks,
+                frame=frame,
+            )
+        else:
+            k_eff = 10 if k is None else max(1, int(k))
+            if len(uniq) <= k_eff:
+                if len(uniq) == 1:
+                    breaks = np.array([xmin - 0.5, xmax + 0.5])
+                else:
+                    mids = 0.5 * (uniq[:-1] + uniq[1:])
+                    breaks = np.concatenate([[xmin - 1e-9], mids, [xmax + 1e-9]])
+                knots = uniq
+            else:
+                if split == "quantile":
+                    breaks = np.unique(np.quantile(valid, np.linspace(0.0, 1.0, k_eff + 1)))
+                else:
+                    breaks = np.linspace(xmin, xmax, k_eff + 1)
+                if len(breaks) < 2:
+                    breaks = np.array([xmin - 0.5, xmax + 0.5])
+                knots = 0.5 * (breaks[:-1] + breaks[1:])
+            frame = pd.DataFrame({
+                name: knots,
+                f"{name}_min": breaks[:-1],
+                f"{name}_max": breaks[1:],
+                f"{name}_levels": np.arange(1, len(knots) + 1),
+            })
+            return NumericEncoder(
+                name=name,
+                kernel_type=0,
+                knots=knots,
+                breaks=breaks,
+                frame=frame,
+            )
+
+    # Categorical / boolean / string
+    if isinstance(x.dtype, pd.CategoricalDtype):
+        ordered = bool(x.cat.ordered)
+        olvs = [str(c) for c in x.cat.categories]
+    elif pd.api.types.is_bool_dtype(x):
+        ordered = False
+        olvs = ["False", "True"]
+    else:
+        ordered = False
+        olvs = list(dict.fromkeys(x.dropna().astype(str).tolist()))
+
+    s_str = x.astype(str)
+    w = np.ones(len(s_str), dtype=float) if weights is None else np.asarray(weights, dtype=float)
+    counts: dict[str, float] = {lv: 0.0 for lv in olvs}
+    for val, wi in zip(s_str, w):
+        if val in counts:
+            counts[val] += float(wi)
+
+    lump_mode = lump
+    if lump_mode == "auto":
+        lump_mode = "order" if ordered else "rank"
+
+    lvs = list(olvs)
+    mapping = {lv: lv for lv in olvs}
+
+    if k is not None and k >= 1 and len(olvs) > k and lump_mode != "none":
+        if lump_mode == "rank":
+            ranked = sorted(olvs, key=lambda lv: (-counts[lv], olvs.index(lv)))
+            keep = ranked[: max(1, k - 1)]
+            keep_set = set(keep)
+            lvs = [lv for lv in olvs if lv in keep_set] + [others]
+            mapping = {lv: (lv if lv in keep_set else others) for lv in olvs}
+        elif lump_mode == "order":
+            groups: list[list[str]] = [[lv] for lv in olvs]
+            grp_counts: list[float] = [counts[lv] for lv in olvs]
+            while len(groups) > k:
+                pair_sums = [grp_counts[i] + grp_counts[i + 1] for i in range(len(groups) - 1)]
+                idx = int(np.argmin(pair_sums))
+                merged = groups[idx] + groups[idx + 1]
+                groups[idx : idx + 2] = [merged]
+                grp_counts[idx : idx + 2] = [pair_sums[idx]]
+            lvs = []
+            mapping = {}
+            for g in groups:
+                label = g[0] if len(g) == 1 else f"{g[0]}{sep}{g[-1]}"
+                lvs.append(label)
+                for lv in g:
+                    mapping[lv] = label
+
+    frame = pd.DataFrame({
+        name: pd.Categorical(lvs, categories=lvs, ordered=ordered),
+        f"{name}_levels": np.arange(1, len(lvs) + 1),
+    })
+    return FactorEncoder(
+        name=name,
+        olvs=olvs,
+        lvs=lvs,
+        mapping=mapping,
+        ordered=ordered,
+        frame=frame,
+    )

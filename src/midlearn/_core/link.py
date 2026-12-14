@@ -1,0 +1,73 @@
+# src/midlearn/_core/link.py
+
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Callable
+import numpy as np
+from scipy import special
+
+
+@dataclass(frozen=True)
+class LinkFunction:
+    name: str
+    forward: Callable[[np.ndarray], np.ndarray]
+    inverse: Callable[[np.ndarray], np.ndarray]
+
+
+_EPS = 1e-7
+
+
+def _clip_prob(y: np.ndarray) -> np.ndarray:
+    return np.clip(y, _EPS, 1.0 - _EPS)
+
+
+def _clip_pos(y: np.ndarray) -> np.ndarray:
+    return np.maximum(y, _EPS)
+
+
+def get_link(name: str | None) -> LinkFunction:
+    if name is None or name == "identity":
+        return LinkFunction(
+            name="identity",
+            forward=lambda y: np.asarray(y, dtype=float),
+            inverse=lambda eta: np.asarray(eta, dtype=float),
+        )
+    if name == "logit":
+        return LinkFunction(
+            name="logit",
+            forward=lambda y: special.logit(_clip_prob(np.asarray(y, dtype=float))),
+            inverse=lambda eta: special.expit(np.asarray(eta, dtype=float)),
+        )
+    if name == "probit":
+        return LinkFunction(
+            name="probit",
+            forward=lambda y: special.ndtri(_clip_prob(np.asarray(y, dtype=float))),
+            inverse=lambda eta: special.ndtr(np.asarray(eta, dtype=float)),
+        )
+    if name == "log":
+        return LinkFunction(
+            name="log",
+            forward=lambda y: np.log(_clip_pos(np.asarray(y, dtype=float))),
+            inverse=lambda eta: np.exp(np.asarray(eta, dtype=float)),
+        )
+    if name == "sqrt":
+        return LinkFunction(
+            name="sqrt",
+            forward=lambda y: np.sqrt(np.maximum(np.asarray(y, dtype=float), 0.0)),
+            inverse=lambda eta: np.square(np.maximum(np.asarray(eta, dtype=float), 0.0)),
+        )
+    if name == "inverse":
+        def _inv(arr: np.ndarray) -> np.ndarray:
+            a = np.asarray(arr, dtype=float)
+            sign = np.where(a >= 0, 1.0, -1.0)
+            safe = np.where(np.abs(a) < _EPS, sign * _EPS, a)
+            return 1.0 / safe
+        return LinkFunction(
+            name="inverse",
+            forward=_inv,
+            inverse=_inv,
+        )
+    raise ValueError(
+        f"Unsupported link '{name}'. Supported links: "
+        "'identity', 'logit', 'probit', 'log', 'sqrt', 'inverse'."
+    )
