@@ -32,6 +32,8 @@ class DesignBlock:
     X: np.ndarray
     C: np.ndarray  # centering constraint matrix (r, p_block)
     P: np.ndarray  # smoothing penalty matrix (p_block, p_block)
+    grid_shape: tuple[int, ...] = ()
+    smooth_axes: tuple[bool, ...] = ()
 
 
 def build_term_matrix(
@@ -77,7 +79,7 @@ def build_design_blocks(
                 isinstance(enc, FactorEncoder) and enc.ordered
             )
             P = _diff_penalty_1d(enc.n_params, is_smooth)
-            blocks.append(DesignBlock(term=term, X=B, C=C, P=P))
+            blocks.append(DesignBlock(term=term, X=B, C=C, P=P, grid_shape=(enc.n_params,), smooth_axes=(is_smooth,)))
         else:
             enc1 = inter_encoders[tags[0]]
             enc2 = inter_encoders[tags[1]]
@@ -114,6 +116,6 @@ def build_design_blocks(
             P1 = _diff_penalty_1d(m1, s1)
             P2 = _diff_penalty_1d(m2, s2)
             P = np.kron(P1, np.eye(m2)) + np.kron(np.eye(m1), P2)
-            blocks.append(DesignBlock(term=term, X=B12, C=C, P=P))
+            blocks.append(DesignBlock(term=term, X=B12, C=C, P=P, grid_shape=(m1, m2), smooth_axes=(s1, s2)))
 
     return blocks

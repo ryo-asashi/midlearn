@@ -343,7 +343,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         """Predict the contribution of each term in link space for new data ``X``."""
         return self._predict_internal(X, output_type="terms", terms=terms, target=target)
 
-    def effect(
+    def _effect(
         self,
         term: str,
         x: np.ndarray | pd.DataFrame | pd.Series,
@@ -369,12 +369,16 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             coef = coef[:, target]
         return B @ coef
 
-    def coef(self, term: str | None = None) -> dict[str, np.ndarray] | np.ndarray:
-        """Extract fitted coefficients for a term or all terms."""
+    def coef(
+        self, terms: str | list[str] | None = None
+    ) -> dict[str, np.ndarray] | np.ndarray:
+        """Extract fitted coefficients for specified terms or all terms."""
         check_is_fitted(self)
-        if term is not None:
-            return self.coefs_[term].copy()
-        return {k: v.copy() for k, v in self.coefs_.items()}
+        if terms is None:
+            return {k: v.copy() for k, v in self.coefs_.items()}
+        if isinstance(terms, str):
+            return self.coefs_[terms].copy()
+        return {t: self.coefs_[t].copy() for t in terms}
 
     def subset(self, terms: list[str]) -> MIDRegressor:
         """Return a shallow copy restricted to a subset of fitted terms."""
@@ -408,12 +412,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
                 out.append(t)
         return out
 
-    def main_effects(self, term: str, target: int | None = None) -> pd.DataFrame:
-        """Extract the evaluated main-effect table for ``term``."""
-        check_is_fitted(self)
+    def _single_main_effect(self, term: str, target: int | None = None) -> pd.DataFrame:
         enc = self.main_encoders_[term]
         df = enc.frame.copy()
-        eff = self.effect(term, df, target=target)
+        eff = self._effect(term, df, target=target)
         if eff.ndim == 1:
             df[".effect"] = eff
         else:
@@ -421,9 +423,21 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
                 df[f".effect_{j}"] = eff[:, j]
         return df
 
-    def interaction_effects(self, term: str, target: int | None = None) -> pd.DataFrame:
-        """Extract the evaluated two-way interaction grid for ``term``."""
+    def main_effects(
+        self,
+        terms: str | list[str] | None = None,
+        target: int | None = None,
+    ) -> pd.DataFrame | dict[str, pd.DataFrame]:
+        """Extract evaluated main-effect tables for specified terms or all main effects."""
         check_is_fitted(self)
+        if terms is None:
+            t_list = self.terms(main_effects=True, interactions=False)
+            return {t: self._single_main_effect(t, target=target) for t in t_list}
+        if isinstance(terms, str):
+            return self._single_main_effect(terms, target=target)
+        return {t: self._single_main_effect(t, target=target) for t in terms}
+
+    def _single_interaction_effect(self, term: str, target: int | None = None) -> pd.DataFrame:
         xtag, ytag = term.split(":")
         xfrm = self.inter_encoders_[xtag].frame
         yfrm = self.inter_encoders_[ytag].frame
@@ -433,13 +447,27 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             [xfrm.iloc[xidx].reset_index(drop=True), yfrm.iloc[yidx].reset_index(drop=True)],
             axis=1,
         )
-        eff = self.effect(term, df, target=target)
+        eff = self._effect(term, df, target=target)
         if eff.ndim == 1:
             df[".effect"] = eff
         else:
             for j in range(eff.shape[1]):
                 df[f".effect_{j}"] = eff[:, j]
         return df
+
+    def interaction_effects(
+        self,
+        terms: str | list[str] | None = None,
+        target: int | None = None,
+    ) -> pd.DataFrame | dict[str, pd.DataFrame]:
+        """Extract evaluated two-way interaction grids for specified terms or all interactions."""
+        check_is_fitted(self)
+        if terms is None:
+            t_list = self.terms(main_effects=False, interactions=True)
+            return {t: self._single_interaction_effect(t, target=target) for t in t_list}
+        if isinstance(terms, str):
+            return self._single_interaction_effect(terms, target=target)
+        return {t: self._single_interaction_effect(t, target=target) for t in terms}
 
     def summary(self, max_terms: int = 10) -> str:
         """Return a concise text summary of the fitted MID model."""
@@ -548,6 +576,16 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         """Plot MID component functions with Matplotlib."""
         from . import plotting
         return plotting.plot_effect(self, terms=terms, limits=limits, **kwargs)
+
+    def persp(
+        self,
+        terms: str | list[str] | None = None,
+        limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        **kwargs,
+    ):
+        """Plot 3D perspective surfaces of two-way interaction terms."""
+        from . import plotting
+        return plotting.persp(self, terms=terms, limits=limits, **kwargs)
 
     def plotnine(
         self,

@@ -78,6 +78,87 @@ def _solve_normal_or_ls(
     return coef
 
 
+def _graph_laplacian_1d(m: int) -> np.ndarray:
+    L = np.zeros((m, m), dtype=float)
+    if m <= 1:
+        return L
+    idx = np.arange(m - 1)
+    L[idx, idx + 1] = -1.0
+    L[idx + 1, idx] = -1.0
+    np.fill_diagonal(L, -np.sum(L, axis=1))
+    return L
+
+
+def _laplacian_smooth_unobserved(
+    blocks: list[DesignBlock],
+    coefs: dict[str, np.ndarray],
+    weights: np.ndarray,
+    tol: float = 1e-12,
+) -> None:
+    """Interpolate unobserved knots/cells via discrete graph Laplacian (Dirichlet BVP)."""
+    w = np.asarray(weights, dtype=float)
+    w_sum = float(np.sum(w))
+    if w_sum <= 0:
+        return
+
+    for b in blocks:
+        beta = coefs[b.term]
+        was_1d = beta.ndim == 1
+        beta_2d = beta[:, None] if was_1d else beta
+        col_w = b.X.T @ w
+        obs = col_w > (tol * w_sum)
+        if np.all(obs) or not np.any(obs):
+            continue
+
+        shape = b.grid_shape
+        smooth = b.smooth_axes
+        if len(shape) == 1:
+            if not smooth[0]:
+                continue
+            L = _graph_laplacian_1d(shape[0])
+        elif len(shape) == 2:
+            m1, m2 = shape
+            s1, s2 = smooth
+            if not (s1 or s2):
+                continue
+            L1 = _graph_laplacian_1d(m1) if s1 else np.zeros((m1, m1), dtype=float)
+            L2 = _graph_laplacian_1d(m2) if s2 else np.zeros((m2, m2), dtype=float)
+            L = np.kron(L1, np.eye(m2)) + np.kron(np.eye(m1), L2)
+        else:
+            continue
+
+        # Solve connected components containing at least one observed node
+        p = L.shape[0]
+        visited = np.zeros(p, dtype=bool)
+        for start in range(p):
+            if visited[start]:
+                continue
+            comp = []
+            stack = [start]
+            visited[start] = True
+            while stack:
+                node = stack.pop()
+                comp.append(node)
+                nbrs = np.flatnonzero(L[node] < 0)
+                for nb in nbrs:
+                    if not visited[nb]:
+                        visited[nb] = True
+                        stack.append(int(nb))
+            comp_arr = np.asarray(comp, dtype=int)
+            c_obs = comp_arr[obs[comp_arr]]
+            c_unobs = comp_arr[~obs[comp_arr]]
+            if len(c_obs) == 0 or len(c_unobs) == 0:
+                continue
+            L_uu = L[np.ix_(c_unobs, c_unobs)]
+            L_uo = L[np.ix_(c_unobs, c_obs)]
+            try:
+                beta_2d[c_unobs, :] = linalg.solve(L_uu, -L_uo @ beta_2d[c_obs, :], assume_a="pos")
+            except linalg.LinAlgError:
+                pass
+
+        coefs[b.term] = beta_2d[:, 0].copy() if was_1d else beta_2d
+
+
 def solve_system(
     blocks: list[DesignBlock],
     y: np.ndarray,
@@ -133,6 +214,7 @@ def solve_system(
             m = b.X.shape[1]
             coefs[b.term] = beta[offset : offset + m, 0].copy() if is_1d else beta[offset : offset + m, :].copy()
             offset += m
+        _laplacian_smooth_unobserved(blocks, coefs, weights)
         return SolverResult(intercept=intercept, coefs=coefs)
 
     elif mode == 2:
@@ -181,6 +263,7 @@ def solve_system(
                 offset += r
             else:
                 coefs[b.term] = np.zeros(b.X.shape[1], dtype=float) if is_1d else np.zeros((b.X.shape[1], y_2d.shape[1]), dtype=float)
+        _laplacian_smooth_unobserved(blocks, coefs, weights)
         return SolverResult(intercept=intercept, coefs=coefs)
 
     else:

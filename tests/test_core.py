@@ -85,7 +85,7 @@ class TestMidlearnNative(unittest.TestCase):
         me_x1 = reg.main_effects("x1")
         self.assertEqual(list(me_x1.columns), ["x1", "x1_levels", ".effect"])
         self.assertIsInstance(me_x1["x1"].dtype, pd.IntervalDtype)
-        self.assertTrue(np.allclose(reg.effect("x1", me_x1), me_x1[".effect"].to_numpy()))
+        self.assertTrue(np.allclose(reg._effect("x1", me_x1), me_x1[".effect"].to_numpy()))
         ax_step = reg.plot("x1")
         self.assertIsNotNone(ax_step)
         plt.close("all")
@@ -153,9 +153,14 @@ class TestMidlearnNative(unittest.TestCase):
         # Matplotlib .plot() + 3D surface persp()
         ax1 = exp1.plot("x1")
         ax2 = exp1.plot("x1:x2", style="effect")
-        ax3 = persp(exp1, "x1:x2")
+        ax3 = exp1.persp()
+        self.assertFalse(hasattr(exp1, "effect"))
+        ax_sub_cond = exp1.subset(["x1"]).conditional("x1", data=self.X[["x1", "x2"]]).plot()
+        self.assertIsNotNone(ax_sub_cond)
+        ax_ml_all = ml.plot()
+        self.assertIsInstance(ax_ml_all, np.ndarray)
         ax4 = sen.plot()
-        ax5 = ml.plot(term="x1")
+        ax5 = ml.plot(terms="x1")
         ax6 = imps.plot()
         ax7 = brks.plot()
         for a in (ax1, ax2, ax3, ax4, ax5, ax6, ax7):
@@ -268,6 +273,49 @@ class TestMidlearnNative(unittest.TestCase):
             )
             self.assertAlmostEqual(r_1.ratio_, r_big.ratio_, places=7)
             self.assertAlmostEqual(r_1.ratio_, r_sml.ratio_, places=7)
+
+
+    def test_laplacian_smoothing_intercept_colorscale_and_terms_getters(self):
+        # 1. 1D Laplacian smoothing on unobserved middle knot
+        x_obs = np.array([-2.0, -2.0, -1.0, -1.0, 1.0, 1.0, 2.0, 2.0])
+        y_obs = 2.0 * x_obs + 5.0
+        X_gap = pd.DataFrame({"x": x_obs})
+        enc_gap = make_encoder(pd.Series([-2.0, -1.0, 0.0, 1.0, 2.0]), "x", k=5)
+        reg_gap = MIDRegressor(encoders={"x": enc_gap}, penalty=0.0).fit(X_gap, y_obs)
+        # Middle knot at x=0 was unobserved -> should be linearly interpolated (~0.0), not dropped
+        eff_0 = float(reg_gap._effect("x", pd.DataFrame({"x": [0.0]}))[0])
+        self.assertAlmostEqual(eff_0, 0.0, places=5)
+
+        # Shift linear function to avoid 0 coincidence: f(x) = 2*x, with asymmetric support [-2,-1, 1, 3] -> at 0, interp of (-2, 2) = 0; test [-2, 0, 2, 4] missing 2
+        x_obs2 = np.array([0.0, 0.0, 1.0, 1.0, 3.0, 3.0, 4.0, 4.0])
+        y_obs2 = (x_obs2 - 2.0) ** 2  # at x=1 -> 1, at x=3 -> 1, at x=0,4 -> 4; mean is 2.5, so centered f(1)=-1.5, f(3)=-1.5
+        enc_gap2 = make_encoder(pd.Series([0.0, 1.0, 2.0, 3.0, 4.0]), "x", k=5)
+        reg_gap2 = MIDRegressor(encoders={"x": enc_gap2}, penalty=0.0).fit(pd.DataFrame({"x": x_obs2}), y_obs2)
+        eff_2 = float(reg_gap2._effect("x", pd.DataFrame({"x": [2.0]}))[0])
+        self.assertAlmostEqual(eff_2, -1.5, places=5)
+
+        # 2. Interaction plot color norm symmetry when intercept=True vs False
+        fn = lambda df: 10.0 + 2.0 * df["x1"].to_numpy() - 0.5 * df["x2"].to_numpy() + 0.8 * df["x1"].to_numpy() * df["x2"].to_numpy()
+        exp = MIDExplainer(fn, params_main=8, params_inter=8, interactions=True).fit(self.X[["x1", "x2"]])
+        ax_f = exp.plot(terms=["x1:x2"], main_effects=True, intercept=False)
+        ax_t = exp.plot(terms=["x1:x2"], main_effects=True, intercept=True)
+        norm_f = ax_f.collections[0].norm
+        norm_t = ax_t.collections[0].norm
+        self.assertAlmostEqual(norm_f.vcenter, 0.0, places=6)
+        self.assertAlmostEqual(norm_t.vcenter, float(exp.intercept_), places=6)
+        self.assertAlmostEqual(norm_f.vmax - norm_f.vcenter, norm_t.vmax - norm_t.vcenter, places=6)
+        plt.close("all")
+
+        # 3. main_effects(), interaction_effects(), coef() with terms=None / list / str
+        me_all = exp.main_effects()
+        self.assertIsInstance(me_all, dict)
+        self.assertEqual(set(me_all.keys()), {"x1", "x2"})
+        ie_all = exp.interaction_effects()
+        self.assertIsInstance(ie_all, dict)
+        self.assertEqual(set(ie_all.keys()), {"x1:x2"})
+        c_sub = exp.coef(["x1", "x1:x2"])
+        self.assertIsInstance(c_sub, dict)
+        self.assertEqual(set(c_sub.keys()), {"x1", "x1:x2"})
 
 
 if __name__ == "__main__":

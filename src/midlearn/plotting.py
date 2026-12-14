@@ -179,7 +179,7 @@ def _plot_single_effect_mpl(
         else:
             lvs = enc.olvs
             df = pd.DataFrame({term: pd.Categorical(lvs, categories=lvs)})
-            df[".effect"] = estimator.effect(term=term, x=df, target=t_idx)
+            df[".effect"] = estimator._effect(term=term, x=df, target=t_idx)
             y_col = ".effect"
         if intercept:
             df[y_col] = df[y_col] + b_val
@@ -216,16 +216,12 @@ def _plot_single_effect_mpl(
             vals = vals - b_val
         ax = _get_ax(ax)
         th = _resolve_theme(theme, "diverging")
+        vcenter = b_val if intercept else 0.0
         if ylim is not None:
-            if not intercept:
-                vmax = max(abs(ylim[0]), abs(ylim[1])) or 1.0
-                norm = TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax)
-                sc_kwargs = {"norm": norm}
-            else:
-                sc_kwargs = {"vmin": ylim[0], "vmax": ylim[1]}
+            half = max(abs(ylim[0] - vcenter), abs(ylim[1] - vcenter)) or 1.0
         else:
-            vmax = float(np.max(np.abs(vals))) or 1.0
-            sc_kwargs = {"norm": TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax)} if not intercept else {}
+            half = float(np.max(np.abs(vals - vcenter))) or 1.0
+        sc_kwargs = {"norm": TwoSlopeNorm(vmin=vcenter - half, vcenter=vcenter, vmax=vcenter + half)}
         xv = xenc.transform(df_d[xtag], lumped=lumped).codes if xety == "factor" else df_d[xtag].to_numpy(dtype=float)
         yv = yenc.transform(df_d[ytag], lumped=lumped).codes if yety == "factor" else df_d[ytag].to_numpy(dtype=float)
         sc = ax.scatter(xv, yv, c=vals, cmap=th.to_cmap(), **sc_kwargs, **kwargs)
@@ -256,24 +252,21 @@ def _plot_single_effect_mpl(
         xtag: np.repeat(x_eval, len(yval)),
         ytag: np.tile(y_eval, len(xval)),
     })
-    z = estimator.effect(term=term, x=grid_df, target=t_idx)
+    z = estimator._effect(term=term, x=grid_df, target=t_idx)
     if main_effects:
-        z = z + estimator.effect(term=xtag, x=grid_df, target=t_idx) + estimator.effect(term=ytag, x=grid_df, target=t_idx)
+        z = z + estimator._effect(term=xtag, x=grid_df, target=t_idx) + estimator._effect(term=ytag, x=grid_df, target=t_idx)
     if intercept:
         z = z + b_val
 
     Z = z.reshape(len(xval), len(yval)).T
     X_mesh, Y_mesh = np.meshgrid(xval, yval)
     th = _resolve_theme(theme, "diverging")
+    vcenter = b_val if intercept else 0.0
     if ylim is not None:
-        if not intercept:
-            vmax = max(abs(ylim[0]), abs(ylim[1])) or 1.0
-            color_kwargs = {"norm": TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax)}
-        else:
-            color_kwargs = {"vmin": ylim[0], "vmax": ylim[1]}
+        half = max(abs(ylim[0] - vcenter), abs(ylim[1] - vcenter)) or 1.0
     else:
-        vmax = float(np.max(np.abs(Z))) or 1.0
-        color_kwargs = {"norm": TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax)} if not intercept else {}
+        half = float(np.max(np.abs(Z - vcenter))) or 1.0
+    color_kwargs = {"norm": TwoSlopeNorm(vmin=vcenter - half, vcenter=vcenter, vmax=vcenter + half)}
 
     if style == "surface":
         ax = _get_ax(ax, is_3d=True)
@@ -413,25 +406,34 @@ def plot_effect(
 
 def persp(
     estimator: MIDRegressor | MIDExplainer,
-    term: str,
+    terms: str | list[str] | None = None,
     theme: str | ct.colortheme | None = None,
     intercept: bool = False,
     main_effects: bool = False,
     resolution: int | tuple[int, int] = 40,
     target: int | None = None,
+    limits: tuple[float, float] | Literal["auto"] | None = "auto",
+    ncols: int = 3,
     ax=None,
     **kwargs,
 ):
     """Perspective 3D Surface Plots of MID Component Functions."""
+    if terms is None:
+        inter_terms = estimator.terms(main_effects=False, interactions=True)
+        if not inter_terms:
+            raise ValueError("No two-way interaction terms found in the model.")
+        terms = inter_terms
     return plot_effect(
         estimator=estimator,
-        terms=term,
+        terms=terms,
         style="surface",
         theme=theme,
         intercept=intercept,
         main_effects=main_effects,
         resolution=resolution,
         target=target,
+        limits=limits,
+        ncols=ncols,
         ax=ax,
         **kwargs,
     )
@@ -543,7 +545,6 @@ def plot_conditional(
     conditional: MIDConditional,
     style: Literal["ice", "centered"] = "ice",
     theme: str | ct.colortheme | None = None,
-    term: str | None = None,
     reference: int = 0,
     points: bool = True,
     sample: list[Any] | None = None,
@@ -557,13 +558,6 @@ def plot_conditional(
     con_df = conditional.conditional.copy()
     values = conditional.values
     yvar = "yhat"
-
-    if term is not None:
-        if conditional.conditional_effects is None:
-            raise ValueError("Term effects are not stored in the object.")
-        yvar = f"effect({term})"
-        obs_df[yvar] = conditional.observed_effects[term]
-        con_df[yvar] = conditional.conditional_effects[term]
 
     if style == "centered":
         ref_idx = min(len(values) - 1, max(0, reference if reference >= 0 else len(values) + reference))
@@ -622,8 +616,10 @@ def plot_sensitivity(
 
 def plot_midlist(
     midlist: MIDList,
-    term: str | None = None,
+    terms: str | list[str] | None = None,
     theme: str | ct.colortheme | None = None,
+    limits: tuple[float, float] | Literal["auto"] | None = "auto",
+    ncols: int = 3,
     ax=None,
     **kwargs,
 ):
@@ -636,22 +632,61 @@ def plot_midlist(
     cols = th.palette(len(midlist))
 
     if isinstance(first, MIDRegressor):
-        if term is None:
-            term = first.terms()[0]
-        if ":" in term:
+        term_list = _resolve_plot_terms(first, terms=terms)
+        if len(term_list) == 1 and ":" in term_list[0]:
+            t = term_list[0]
             fig, axes = plt.subplots(1, len(midlist), figsize=(5.2 * len(midlist), 4.0), squeeze=False)
             for idx, (lbl, model) in enumerate(zip(midlist.labels, midlist.items)):
-                _plot_single_effect_mpl(model, term=term, ax=axes[0, idx], **kwargs)
+                _plot_single_effect_mpl(model, term=t, ax=axes[0, idx], **kwargs)
             return axes
-        ax = _get_ax(ax)
-        for lbl, model, c in zip(midlist.labels, midlist.items, cols):
-            df = model.main_effects(term)
-            ax.plot(df[term], df[".effect"], label=lbl, color=c, **kwargs)
-        ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
-        ax.set_xlabel(term)
-        ax.set_ylabel("effect")
-        ax.legend(frameon=False)
-        return ax
+
+        # Compute shared y-limits across all models & terms if limits='auto' or tuple
+        ylim = None
+        if isinstance(limits, (tuple, list, np.ndarray)):
+            ylim = (float(limits[0]), float(limits[1]))
+        elif limits == "auto" and len(term_list) > 1:
+            vals = []
+            for t in term_list:
+                for model in midlist.items:
+                    if t in model.terms():
+                        df_t = model.main_effects(t) if ":" not in t else model.interaction_effects(t)
+                        y_col = ".effect" if ".effect" in df_t.columns else ".effect_0"
+                        v = df_t[y_col].to_numpy(dtype=float)
+                        if len(v) > 0:
+                            vals.extend([float(np.nanmin(v)), float(np.nanmax(v))])
+            if vals:
+                vmin, vmax = min(vals), max(vals)
+                pad = 0.05 * (vmax - vmin) if vmax > vmin else 0.1
+                ylim = (vmin - pad, vmax + pad)
+
+        def _draw_one_term(target_ax, t: str) -> None:
+            for lbl, model, c in zip(midlist.labels, midlist.items, cols):
+                if t in model.terms():
+                    df = model.main_effects(t)
+                    target_ax.plot(df[t], df[".effect"], label=lbl, color=c, **kwargs)
+            target_ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+            target_ax.set_xlabel(t)
+            target_ax.set_ylabel("effect")
+            if ylim is not None:
+                target_ax.set_ylim(ylim)
+            target_ax.legend(frameon=False)
+
+        if len(term_list) == 1:
+            ax = _get_ax(ax)
+            _draw_one_term(ax, term_list[0])
+            return ax
+
+        n = len(term_list)
+        nc = min(max(1, ncols), n)
+        nr = ceil(n / nc)
+        fig, axes_grid = plt.subplots(nr, nc, figsize=(4.8 * nc, 3.8 * nr), squeeze=False)
+        flat_axes = axes_grid.ravel()
+        for i, t in enumerate(term_list):
+            _draw_one_term(flat_axes[i], t)
+        for j in range(n, len(flat_axes)):
+            flat_axes[j].set_visible(False)
+        fig.tight_layout()
+        return flat_axes[:n]
 
     if isinstance(first, (MIDImportance, MIDSensitivity)):
         val_col = "importance" if isinstance(first, MIDImportance) else "S"
@@ -684,7 +719,6 @@ def plot_midlist(
             ax.plot(pd_curve[obj.variable], pd_curve["yhat"], label=lbl, color=c, linewidth=2.0, **kwargs)
         ax.set_xlabel(first.variable)
         ax.set_ylabel("mean yhat")
-        ax.set_title(f"Conditional Comparison: {first.variable}")
         ax.legend(frameon=False)
         return ax
 
@@ -738,7 +772,7 @@ def _plotnine_single_effect(
         ety = enc.type
         df = estimator.main_effects(term).copy() if (ety != "factor" or lumped) else pd.DataFrame({
             term: pd.Categorical(enc.olvs, categories=enc.olvs),
-        }).assign(**{".effect": lambda d: estimator.effect(term=term, x=d)})
+        }).assign(**{".effect": lambda d: estimator._effect(term=term, x=d)})
         if intercept:
             df[".effect"] += estimator.intercept_
         p = p9.ggplot(data=df, mapping=p9.aes(x=term, y=".effect")) + p9.labs(x=term, y="effect")
@@ -778,15 +812,15 @@ def _plotnine_single_effect(
         xval = xfrm[xtag].unique() if xety == "factor" else np.linspace(xenc.bounds[0], xenc.bounds[1], xres)
         yval = yfrm[ytag].unique() if yety == "factor" else np.linspace(yenc.bounds[0], yenc.bounds[1], yres)
         grid_df = pd.DataFrame({xtag: np.repeat(xval, len(yval)), ytag: np.tile(yval, len(xval))})
-        grid_df["mid"] = estimator.effect(term=term, x=grid_df)
+        grid_df["mid"] = estimator._effect(term=term, x=grid_df)
         if intercept:
             grid_df["mid"] += estimator.intercept_
         if main_effects:
-            grid_df["mid"] += estimator.effect(term=xtag, x=grid_df) + estimator.effect(term=ytag, x=grid_df)
+            grid_df["mid"] += estimator._effect(term=xtag, x=grid_df) + estimator._effect(term=ytag, x=grid_df)
         p = (
             p9.ggplot(grid_df, p9.aes(x=xtag, y=ytag, fill="mid"))
             + _safe_geom(p9.geom_raster, **kwargs)
-            + ct.scale_fill_theme(theme if theme is not None else "azurerose")
+            + ct.scale_fill_theme(theme if theme is not None else "azurerose", midpoint=float(estimator.intercept_) if intercept else 0.0)
             + p9.labs(x=xtag, y=ytag, fill="effect")
         )
         return p
@@ -942,12 +976,12 @@ def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
     )
 
 
-def plotnine_midlist(midlist: MIDList, term: str | None = None, theme=None, **kwargs):
+def plotnine_midlist(midlist: MIDList, terms: str | None = None, theme=None, **kwargs):
     """Compare MID Collection Objects using plotnine."""
     _require_plotnine()
     from .api import MIDRegressor
     if len(midlist) > 0 and isinstance(midlist[0], MIDRegressor):
-        term = term or midlist[0].terms()[0]
+        term = (terms[0] if isinstance(terms, list) else terms) or midlist[0].terms()[0]
         dfs = [m.main_effects(term).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items)]
         df = pd.concat(dfs, ignore_index=True)
         return (
