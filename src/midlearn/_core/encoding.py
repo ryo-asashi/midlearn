@@ -42,8 +42,13 @@ class NumericEncoder:
     def transform(self, x: pd.Series | np.ndarray, lumped: bool = True) -> np.ndarray:
         return np.asarray(x, dtype=float)
 
-    def encode_matrix(self, x: pd.Series | np.ndarray) -> np.ndarray:
-        arr = np.asarray(x, dtype=float)
+    def encode_matrix(self, x: pd.Series | pd.IntervalIndex | np.ndarray) -> np.ndarray:
+        if isinstance(x, pd.IntervalIndex):
+            arr = x.mid.to_numpy(dtype=float)
+        elif isinstance(x, pd.Series) and isinstance(x.dtype, pd.IntervalDtype):
+            arr = x.array.mid.to_numpy(dtype=float)
+        else:
+            arr = np.asarray(x, dtype=float)
         n = len(arr)
         m = self.n_params
         B = np.zeros((n, m), dtype=float)
@@ -160,9 +165,7 @@ def make_encoder(
                     breaks = np.array([xmin - 0.5, xmax + 0.5])
                 knots = 0.5 * (breaks[:-1] + breaks[1:])
             frame = pd.DataFrame({
-                name: knots,
-                f"{name}_min": breaks[:-1],
-                f"{name}_max": breaks[1:],
+                name: pd.IntervalIndex.from_breaks(breaks, closed="right"),
                 f"{name}_levels": np.arange(1, len(knots) + 1),
             })
             return NumericEncoder(

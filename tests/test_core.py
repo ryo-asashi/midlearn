@@ -82,6 +82,13 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(len(enc_cat.lvs), 3)
         self.assertIn("others", enc_cat.lvs)
         self.assertEqual(reg.predict(self.X).shape, (len(self.X),))
+        me_x1 = reg.main_effects("x1")
+        self.assertEqual(list(me_x1.columns), ["x1", "x1_levels", ".effect"])
+        self.assertIsInstance(me_x1["x1"].dtype, pd.IntervalDtype)
+        self.assertTrue(np.allclose(reg.effect("x1", me_x1), me_x1[".effect"].to_numpy()))
+        ax_step = reg.plot("x1")
+        self.assertIsNotNone(ax_step)
+        plt.close("all")
 
     def test_link_space_and_log1p_and_custom_link(self):
         rng = np.random.default_rng(7)
@@ -125,6 +132,8 @@ class TestMidlearnNative(unittest.TestCase):
         exp1 = MIDExplainer(fn, params_main=8, params_inter=8, interactions=True).fit(self.X[["x1", "x2"]])
         exp2 = MIDRegressor(params_main=8, penalty=1.0).fit(self.X[["x1", "x2"]].to_numpy(), self.y)
         self.assertIn("x1", exp1.summary())
+        self.assertIn(".effect", exp1.main_effects("x1").columns)
+        self.assertIn(".effect", exp1.interaction_effects("x1:x2").columns)
         self.assertEqual(exp2.feature_names_in_, ["x0", "x1"])
 
         sen = exp1.sensitivity(by="term")

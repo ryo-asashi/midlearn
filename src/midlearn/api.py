@@ -415,13 +415,13 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         df = enc.frame.copy()
         eff = self.effect(term, df, target=target)
         if eff.ndim == 1:
-            df["mid"] = eff
+            df[".effect"] = eff
         else:
             for j in range(eff.shape[1]):
-                df[f"mid_{j}"] = eff[:, j]
+                df[f".effect_{j}"] = eff[:, j]
         return df
 
-    def interactions(self, term: str, target: int | None = None) -> pd.DataFrame:
+    def interaction_effects(self, term: str, target: int | None = None) -> pd.DataFrame:
         """Extract the evaluated two-way interaction grid for ``term``."""
         check_is_fitted(self)
         xtag, ytag = term.split(":")
@@ -435,10 +435,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         )
         eff = self.effect(term, df, target=target)
         if eff.ndim == 1:
-            df["mid"] = eff
+            df[".effect"] = eff
         else:
             for j in range(eff.shape[1]):
-                df[f"mid_{j}"] = eff[:, j]
+                df[f".effect_{j}"] = eff[:, j]
         return df
 
     def summary(self, max_terms: int = 10) -> str:

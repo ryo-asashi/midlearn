@@ -104,10 +104,10 @@ def _compute_effect_limits(
     vals: list[float] = []
     for t in term_list:
         if ":" in t:
-            df_t = estimator.interactions(t, target=t_idx)
+            df_t = estimator.interaction_effects(t, target=t_idx)
         else:
             df_t = estimator.main_effects(t, target=t_idx)
-        y_col = "mid" if "mid" in df_t.columns else f"mid_{t_idx}"
+        y_col = ".effect" if ".effect" in df_t.columns else f".effect_{t_idx}"
         col_vals = df_t[y_col].to_numpy(dtype=float)
         if intercept:
             col_vals = col_vals + b_val
@@ -175,12 +175,12 @@ def _plot_single_effect_mpl(
 
         if ety != "factor" or lumped:
             df = estimator.main_effects(term, target=t_idx).copy()
-            y_col = "mid" if "mid" in df.columns else f"mid_{t_idx}"
+            y_col = ".effect" if ".effect" in df.columns else f".effect_{t_idx}"
         else:
             lvs = enc.olvs
             df = pd.DataFrame({term: pd.Categorical(lvs, categories=lvs)})
-            df["mid"] = estimator.effect(term=term, x=df, target=t_idx)
-            y_col = "mid"
+            df[".effect"] = estimator.effect(term=term, x=df, target=t_idx)
+            y_col = ".effect"
         if intercept:
             df[y_col] = df[y_col] + b_val
 
@@ -188,7 +188,7 @@ def _plot_single_effect_mpl(
         if ety == "linear":
             ax.plot(df[term].to_numpy(), df[y_col].to_numpy(), **kwargs)
         elif ety == "constant":
-            xval = df[[f"{term}_min", f"{term}_max"]].to_numpy().ravel("C")
+            xval = np.column_stack([enc.breaks[:-1], enc.breaks[1:]]).ravel("C")
             yval = np.repeat(df[y_col].to_numpy(), 2)
             ax.plot(xval, yval, **kwargs)
         else:
@@ -646,7 +646,7 @@ def plot_midlist(
         ax = _get_ax(ax)
         for lbl, model, c in zip(midlist.labels, midlist.items, cols):
             df = model.main_effects(term)
-            ax.plot(df[term], df["mid"], label=lbl, color=c, **kwargs)
+            ax.plot(df[term], df[".effect"], label=lbl, color=c, **kwargs)
         ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.set_xlabel(term)
         ax.set_ylabel("effect")
@@ -738,25 +738,25 @@ def _plotnine_single_effect(
         ety = enc.type
         df = estimator.main_effects(term).copy() if (ety != "factor" or lumped) else pd.DataFrame({
             term: pd.Categorical(enc.olvs, categories=enc.olvs),
-        }).assign(mid=lambda d: estimator.effect(term=term, x=d))
+        }).assign(**{".effect": lambda d: estimator.effect(term=term, x=d)})
         if intercept:
-            df["mid"] += estimator.intercept_
-        p = p9.ggplot(data=df, mapping=p9.aes(x=term, y="mid")) + p9.labs(x=term, y="effect")
+            df[".effect"] += estimator.intercept_
+        p = p9.ggplot(data=df, mapping=p9.aes(x=term, y=".effect")) + p9.labs(x=term, y="effect")
         if style == "effect":
             if ety == "linear":
                 p = p + _safe_geom(p9.geom_line, **kwargs)
                 if theme is not None:
-                    p = p + p9.aes(color="mid") + ct.scale_color_theme(theme)
+                    p = p + p9.aes(color=".effect") + ct.scale_color_theme(theme)
             elif ety == "constant":
-                xval = df[[f"{term}_min", f"{term}_max"]].to_numpy().ravel("C")
-                yval = np.repeat(df["mid"].to_numpy(), 2)
-                p = p + _safe_geom(p9.geom_path, data=pd.DataFrame({term: xval, "mid": yval}), **kwargs)
+                xval = np.column_stack([enc.breaks[:-1], enc.breaks[1:]]).ravel("C")
+                yval = np.repeat(df[".effect"].to_numpy(), 2)
+                p = p + _safe_geom(p9.geom_path, data=pd.DataFrame({term: xval, ".effect": yval}), **kwargs)
                 if theme is not None:
-                    p = p + p9.aes(color="mid") + ct.scale_color_theme(theme)
+                    p = p + p9.aes(color=".effect") + ct.scale_color_theme(theme)
             else:
                 p = p + _safe_geom(p9.geom_col, **kwargs)
                 if theme is not None:
-                    p = p + p9.aes(fill="mid") + ct.scale_fill_theme(theme)
+                    p = p + p9.aes(fill=".effect") + ct.scale_fill_theme(theme)
         else:
             jit = jitter[0] if ety == "factor" else 0
             if ety == "factor":
@@ -951,7 +951,7 @@ def plotnine_midlist(midlist: MIDList, term: str | None = None, theme=None, **kw
         dfs = [m.main_effects(term).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items)]
         df = pd.concat(dfs, ignore_index=True)
         return (
-            p9.ggplot(df, p9.aes(x=term, y="mid", color="model"))
+            p9.ggplot(df, p9.aes(x=term, y=".effect", color="model"))
             + _safe_geom(p9.geom_line, **kwargs)
             + ct.scale_color_theme(theme or "ukiyoe")
             + p9.labs(x=term, y="effect", color="model")
