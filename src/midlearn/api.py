@@ -343,6 +343,44 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         """Predict the contribution of each term in link space for new data ``X``."""
         return self._predict_internal(X, output_type="terms", terms=terms, target=target)
 
+    def _canonical_term(self, term: str) -> str:
+        if term in self.coefs_:
+            return term
+        if ":" in term:
+            a, b = term.split(":", 1)
+            rev = f"{b}:{a}"
+            if rev in self.coefs_:
+                return rev
+        raise ValueError(f"Term '{term}' is not in the fitted model.")
+
+    def _expand_terms_spec(self, terms: str | list[str]) -> list[str]:
+        raw_items = [terms] if isinstance(terms, str) else list(terms)
+        items = [part.strip() for it in raw_items for part in str(it).split("+") if part.strip()]
+        out: list[str] = []
+        seen: set[str] = set()
+        for item in items:
+            if "*" in item:
+                tags = [s.strip() for s in item.split("*") if s.strip()]
+                for t in tags:
+                    if t in self.coefs_ and t not in seen:
+                        out.append(t)
+                        seen.add(t)
+                for i in range(len(tags)):
+                    for j in range(i + 1, len(tags)):
+                        cand1 = f"{tags[i]}:{tags[j]}"
+                        cand2 = f"{tags[j]}:{tags[i]}"
+                        if cand1 in self.coefs_ and cand1 not in seen:
+                            out.append(cand1)
+                            seen.add(cand1)
+                        elif cand2 in self.coefs_ and cand2 not in seen:
+                            out.append(cand2)
+                            seen.add(cand2)
+            else:
+                if item not in seen:
+                    out.append(item)
+                    seen.add(item)
+        return out
+
     def _effect(
         self,
         term: str,
@@ -352,8 +390,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
     ) -> np.ndarray:
         """Evaluate a single MID component function for new data."""
         check_is_fitted(self)
-        if term not in self.coefs_:
-            raise ValueError(f"Term '{term}' is not in the fitted model.")
+        canon = self._canonical_term(term)
         tags = term.split(":")
         if isinstance(x, pd.DataFrame):
             X_eval = x
@@ -363,8 +400,8 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             if y is None:
                 raise ValueError("Argument 'y' is required when 'x' is 1D for a 2-way interaction term.")
             X_eval = pd.DataFrame({tags[0]: x, tags[1]: y})
-        B = build_term_matrix(term, X_eval, self.main_encoders_, self.inter_encoders_)
-        coef = self.coefs_[term]
+        B = build_term_matrix(canon, X_eval, self.main_encoders_, self.inter_encoders_)
+        coef = self.coefs_[canon]
         if self.n_outputs_ > 1 and target is not None:
             coef = coef[:, target]
         return B @ coef
@@ -376,16 +413,18 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         check_is_fitted(self)
         if terms is None:
             return {k: v.copy() for k, v in self.coefs_.items()}
-        if isinstance(terms, str):
-            return self.coefs_[terms].copy()
-        return {t: self.coefs_[t].copy() for t in terms}
+        if isinstance(terms, str) and "*" not in terms and "+" not in terms:
+            return self.coefs_[self._canonical_term(terms)].copy()
+        expanded = self._expand_terms_spec(terms)
+        return {t: self.coefs_[self._canonical_term(t)].copy() for t in expanded}
 
-    def subset(self, terms: list[str]) -> MIDRegressor:
+    def subset(self, terms: str | list[str]) -> MIDRegressor:
         """Return a shallow copy restricted to a subset of fitted terms."""
         check_is_fitted(self)
         import copy
+        expanded = {self._canonical_term(t) for t in self._expand_terms_spec(terms)}
         sub = copy.copy(self)
-        sub.terms_ = [t for t in self.terms_ if t in set(terms)]
+        sub.terms_ = [t for t in self.terms_ if t in expanded]
         sub.coefs_ = {t: self.coefs_[t] for t in sub.terms_}
         if self.fitted_matrix_ is not None:
             sub.fitted_matrix_ = self.fitted_matrix_[sub.terms_].copy()
@@ -433,9 +472,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         if terms is None:
             t_list = self.terms(main_effects=True, interactions=False)
             return {t: self._single_main_effect(t, target=target) for t in t_list}
-        if isinstance(terms, str):
+        if isinstance(terms, str) and "*" not in terms and "+" not in terms:
             return self._single_main_effect(terms, target=target)
-        return {t: self._single_main_effect(t, target=target) for t in terms}
+        t_list = [t for t in self._expand_terms_spec(terms) if ":" not in t]
+        return {t: self._single_main_effect(t, target=target) for t in t_list}
 
     def _single_interaction_effect(self, term: str, target: int | None = None) -> pd.DataFrame:
         xtag, ytag = term.split(":")
@@ -465,9 +505,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         if terms is None:
             t_list = self.terms(main_effects=False, interactions=True)
             return {t: self._single_interaction_effect(t, target=target) for t in t_list}
-        if isinstance(terms, str):
+        if isinstance(terms, str) and "*" not in terms and "+" not in terms:
             return self._single_interaction_effect(terms, target=target)
-        return {t: self._single_interaction_effect(t, target=target) for t in terms}
+        t_list = [t for t in self._expand_terms_spec(terms) if ":" in t]
+        return {t: self._single_interaction_effect(t, target=target) for t in t_list}
 
     def summary(self, max_terms: int = 10) -> str:
         """Return a concise text summary of the fitted MID model."""
@@ -721,9 +762,20 @@ class MIDImportance:
         measure: Literal["mae", "rmse", "variance"] = "mae",
         by: Literal["term", "variable"] = "term",
         target: int = 0,
+        weights: np.ndarray | None = None,
     ):
         check_is_fitted(estimator)
         eval_df = estimator._train_X_ if data is None else estimator._validate_X(data)
+        if weights is not None:
+            w = np.asarray(weights, dtype=float)
+        elif data is None:
+            w = np.asarray(estimator.weights_, dtype=float)
+        else:
+            w = np.ones(len(eval_df), dtype=float)
+        w_sum = float(np.sum(w))
+        if w_sum <= 0:
+            raise ValueError("Sum of weights must be positive.")
+        w = w / w_sum
         terms = estimator.terms()
         preds = pd.DataFrame(
             estimator._predict_internal(eval_df, output_type="terms", terms=terms, target=target),
@@ -746,13 +798,14 @@ class MIDImportance:
 
         scores = []
         for col in preds_eval.columns:
-            vals = preds_eval[col].to_numpy()
+            vals = preds_eval[col].to_numpy(dtype=float)
             if measure == "rmse":
-                score = float(np.sqrt(np.mean(vals ** 2)))
+                score = float(np.sqrt(np.sum(w * (vals ** 2))))
             elif measure == "mae":
-                score = float(np.mean(np.abs(vals)))
+                score = float(np.sum(w * np.abs(vals)))
             elif measure == "variance":
-                score = float(np.var(vals))
+                mu = float(np.sum(w * vals))
+                score = float(np.sum(w * ((vals - mu) ** 2)))
             else:
                 raise ValueError(f"Unsupported measure '{measure}'.")
             scores.append(score)
@@ -970,11 +1023,20 @@ class MIDSensitivity:
         data: pd.DataFrame | None = None,
         by: Literal["term", "variable"] = "term",
         target: int = 0,
+        weights: np.ndarray | None = None,
     ):
         check_is_fitted(estimator)
         eval_df = estimator._train_X_ if data is None else estimator._validate_X(data)
-        w = np.ones(len(eval_df), dtype=float) if data is not None else estimator.weights_
-        w = w / np.sum(w)
+        if weights is not None:
+            w = np.asarray(weights, dtype=float)
+        elif data is None:
+            w = np.asarray(estimator.weights_, dtype=float)
+        else:
+            w = np.ones(len(eval_df), dtype=float)
+        w_sum = float(np.sum(w))
+        if w_sum <= 0:
+            raise ValueError("Sum of weights must be positive.")
+        w = w / w_sum
 
         terms = estimator.terms()
         F = estimator._predict_internal(eval_df, output_type="terms", terms=terms, target=target)

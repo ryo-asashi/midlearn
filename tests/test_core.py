@@ -262,6 +262,24 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertLess(m2.ratio_, 1e-8)
         self.assertLess(m3.ratio_, 1e-8)
 
+        # Weighted importance should match weighted MAE
+        imp_io = m2.importance().importance.set_index("term")["importance"]
+        self.assertGreater(imp_io["x1"], 0.5)
+        self.assertLess(imp_io["x2"], 1e-6)
+
+        # Reversed interaction x2:x1 and x1*x2 shortcut
+        ax_rev = m2.plot("x2:x1")
+        self.assertEqual(ax_rev.get_xlabel(), "x2")
+        self.assertEqual(ax_rev.get_ylabel(), "x1")
+        ie_rev = m2.interaction_effects("x2:x1")
+        self.assertEqual(list(ie_rev.columns[:2]), ["x2", "x2_levels"])
+        self.assertEqual(m2.subset("x1*x2").terms_, ["x1", "x2", "x1:x2"])
+        self.assertEqual(m2.subset("x1 + x1:x2").terms_, ["x1", "x1:x2"])
+        self.assertEqual(set(m2.coef("x1+x2").keys()), {"x1", "x2"})
+        axes_star = m2.plot("x1*x2")
+        self.assertEqual(len(axes_star), 3)
+        plt.close("all")
+
         # Weight scale invariance (with and without penalty)
         for pen in (0.0, 10.0):
             r_1 = MIDRegressor(penalty=pen, mode=1).fit(self.X[["x1", "x2"]], self.y)

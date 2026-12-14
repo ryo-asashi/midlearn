@@ -76,9 +76,7 @@ def _resolve_plot_terms(
     if terms is None:
         main = estimator.terms(main_effects=True, interactions=False)
         return main if main else estimator.terms()
-    if isinstance(terms, str):
-        return [terms]
-    return list(terms)
+    return estimator._expand_terms_spec(terms)
 
 
 def _compute_effect_limits(
