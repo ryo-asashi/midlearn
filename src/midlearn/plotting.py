@@ -76,7 +76,29 @@ def _resolve_plot_terms(
     if terms is None:
         main = estimator.terms(main_effects=True, interactions=False)
         return main if main else estimator.terms()
-    return estimator._expand_terms_spec(terms)
+    if isinstance(terms, str):
+        return [terms]
+    return list(terms)
+
+
+def _parse_plot_term_2d(
+    estimator: MIDRegressor | MIDExplainer,
+    term: str,
+    main_effects: bool,
+) -> tuple[bool, str, str, str | None, bool, bool]:
+    """Return (is_2d, xtag, ytag, inter_term, include_inter, include_main)."""
+    if "*" in term:
+        xtag, ytag = [s.strip() for s in term.split("*", 1)]
+        inter = f"{xtag}:{ytag}"
+        has_inter = any(t in estimator.coefs_ for t in (inter, f"{ytag}:{xtag}"))
+        return True, xtag, ytag, (inter if has_inter else None), has_inter, True
+    if "+" in term:
+        xtag, ytag = [s.strip() for s in term.split("+", 1)]
+        return True, xtag, ytag, None, False, True
+    if ":" in term:
+        xtag, ytag = [s.strip() for s in term.split(":", 1)]
+        return True, xtag, ytag, term, True, main_effects
+    return False, term, "", None, False, False
 
 
 def _compute_effect_limits(
@@ -101,7 +123,27 @@ def _compute_effect_limits(
     b_val = float(estimator.intercept_) if estimator.n_outputs_ == 1 else float(estimator.intercept_[t_idx])
     vals: list[float] = []
     for t in term_list:
-        if ":" in t:
+        if "*" in t or "+" in t:
+            _, xtag, ytag, inter_term, inc_inter, _ = _parse_plot_term_2d(estimator, t, True)
+            df_x = estimator.main_effects(xtag, target=t_idx)
+            df_y = estimator.main_effects(ytag, target=t_idx)
+            yc_x = ".effect" if ".effect" in df_x.columns else f".effect_{t_idx}"
+            yc_y = ".effect" if ".effect" in df_y.columns else f".effect_{t_idx}"
+            vx = df_x[yc_x].to_numpy(dtype=float)
+            vy = df_y[yc_y].to_numpy(dtype=float)
+            grid_min, grid_max = float(np.nanmin(vx) + np.nanmin(vy)), float(np.nanmax(vx) + np.nanmax(vy))
+            if inc_inter and inter_term is not None:
+                df_i = estimator.interaction_effects(inter_term, target=t_idx)
+                yc_i = ".effect" if ".effect" in df_i.columns else f".effect_{t_idx}"
+                vi = df_i[yc_i].to_numpy(dtype=float)
+                grid_min += float(np.nanmin(vi))
+                grid_max += float(np.nanmax(vi))
+            if intercept:
+                grid_min += b_val
+                grid_max += b_val
+            vals.extend([grid_min, grid_max])
+            continue
+        elif ":" in t:
             df_t = estimator.interaction_effects(t, target=t_idx)
         else:
             df_t = estimator.main_effects(t, target=t_idx)
@@ -138,12 +180,12 @@ def _plot_single_effect_mpl(
     ax=None,
     **kwargs,
 ):
-    tags = term.split(":")
-    lumped = lumped and not main_effects
+    is_2d, xtag, ytag, inter_term, include_inter, eff_main = _parse_plot_term_2d(estimator, term, main_effects)
+    lumped = lumped and not eff_main
     t_idx = 0 if target is None else target
     b_val = float(estimator.intercept_) if estimator.n_outputs_ == 1 else float(estimator.intercept_[t_idx])
 
-    if len(tags) == 1:
+    if not is_2d:
         enc = estimator._encoder(tag=term, order=1)
         ety = enc.type
         if style == "data":
@@ -199,16 +241,20 @@ def _plot_single_effect_mpl(
             ax.set_ylim(ylim)
         return ax
 
-    xtag, ytag = tags[0], tags[1]
-    xenc = estimator._encoder(tag=xtag, order=2)
-    yenc = estimator._encoder(tag=ytag, order=2)
+    enc_ord = 2 if include_inter else 1
+    xenc = estimator._encoder(tag=xtag, order=enc_ord)
+    yenc = estimator._encoder(tag=ytag, order=enc_ord)
     xety, yety = xenc.type, yenc.type
 
     if style == "data":
         if data is None:
             raise ValueError("The 'data' argument is required when style='data'.")
         df_d = data.copy()
-        terms_sel = [term, xtag, ytag] if main_effects else [term]
+        terms_sel = []
+        if include_inter and inter_term is not None:
+            terms_sel.append(estimator._canonical_term(inter_term))
+        if eff_main:
+            terms_sel.extend([xtag, ytag])
         vals = estimator._predict_internal(df_d, output_type="link", terms=terms_sel, target=t_idx)
         if not intercept:
             vals = vals - b_val
@@ -250,8 +296,8 @@ def _plot_single_effect_mpl(
         xtag: np.repeat(x_eval, len(yval)),
         ytag: np.tile(y_eval, len(xval)),
     })
-    z = estimator._effect(term=term, x=grid_df, target=t_idx)
-    if main_effects:
+    z = estimator._effect(term=inter_term, x=grid_df, target=t_idx) if (include_inter and inter_term is not None) else np.zeros(len(grid_df), dtype=float)
+    if eff_main:
         z = z + estimator._effect(term=xtag, x=grid_df, target=t_idx) + estimator._effect(term=ytag, x=grid_df, target=t_idx)
     if intercept:
         z = z + b_val
@@ -379,7 +425,7 @@ def plot_effect(
     fig = plt.figure(figsize=(4.8 * nc, 3.8 * nr))
     axes = []
     for i, t in enumerate(term_list):
-        is_3d = style == "surface" and ":" in t
+        is_3d = style == "surface" and (":" in t or "*" in t or "+" in t)
         sub_ax = fig.add_subplot(nr, nc, i + 1, projection="3d" if is_3d else None)
         _plot_single_effect_mpl(
             estimator=estimator,
@@ -523,11 +569,12 @@ def plot_breakdown(
     ax = _get_ax(ax)
     if style == "waterfall":
         intercept = breakdown.intercept
-        cs = np.cumsum(np.r_[intercept, df_plot["mid"].to_numpy()])
-        starts = cs[:-1]
-        widths = df_plot["mid"].to_numpy()
+        cs = np.cumsum(np.r_[intercept, brk_df["mid"].to_numpy()])
+        starts = cs[:-1][::-1]
+        widths = brk_df["mid"].to_numpy()[::-1]
         y_pos = np.arange(len(df_plot))
         ax.axvline(intercept, color="#666666", linestyle="--", linewidth=0.9)
+        ax.axvline(float(cs[-1]), color="#333333", linestyle=":", linewidth=0.9)
         ax.barh(y_pos, widths, left=starts, color=colors, height=0.65, **kwargs)
         ax.set_yticks(y_pos)
         ax.set_yticklabels(df_plot["term"])
@@ -602,12 +649,12 @@ def plot_sensitivity(
     c_su, c_sc = th.palette(2)
     ax = _get_ax(ax)
     y_pos = np.arange(len(df_plot))
-    ax.barh(y_pos, df_plot["SU"], color=c_su, label="SU (structural)", **kwargs)
-    ax.barh(y_pos, df_plot["SC"], left=df_plot["SU"], color=c_sc, label="SC (correlative)", **kwargs)
+    ax.barh(y_pos, df_plot["structural"], color=c_su, label="structural", **kwargs)
+    ax.barh(y_pos, df_plot["correlative"], left=df_plot["structural"], color=c_sc, label="correlative", **kwargs)
     ax.axvline(0.0, color="#808080", linewidth=0.8)
     ax.set_yticks(y_pos)
     ax.set_yticklabels(df_plot["term"])
-    ax.set_xlabel("Sensitivity Index (S = SU + SC)")
+    ax.set_xlabel("Sensitivity Index")
     ax.legend(frameon=False)
     return ax
 
@@ -687,7 +734,7 @@ def plot_midlist(
         return flat_axes[:n]
 
     if isinstance(first, (MIDImportance, MIDSensitivity)):
-        val_col = "importance" if isinstance(first, MIDImportance) else "S"
+        val_col = "importance" if isinstance(first, MIDImportance) else "total"
         dfs = []
         for lbl, obj in zip(midlist.labels, midlist.items):
             src = obj.importance if isinstance(obj, MIDImportance) else obj.sensitivity
@@ -752,20 +799,27 @@ def _plotnine_single_effect(
     lumped: bool = True,
     **kwargs,
 ):
-    tags = term.split(":")
-    lumped = lumped and not main_effects
+    is_2d, xtag, ytag, inter_term, include_inter, eff_main = _parse_plot_term_2d(estimator, term, main_effects)
+    lumped = lumped and not eff_main
     if style == "data":
         if not isinstance(jitter, list):
-            jitter = [jitter] * len(tags)
+            jitter = [jitter] * (2 if is_2d else 1)
         if data is None:
             raise ValueError("The 'data' argument is required when style='data'.")
         data = data.copy()
-        terms_sel = [term, *tags] if (main_effects and len(tags) == 2) else [term]
+        if is_2d:
+            terms_sel = []
+            if include_inter and inter_term is not None:
+                terms_sel.append(estimator._canonical_term(inter_term))
+            if eff_main:
+                terms_sel.extend([xtag, ytag])
+        else:
+            terms_sel = [term]
         data["mid"] = estimator._predict_internal(X=data, output_type="link", terms=terms_sel)
         if not intercept:
             data["mid"] -= estimator.intercept_
 
-    if len(tags) == 1:
+    if not is_2d:
         enc = estimator._encoder(tag=term, order=1)
         ety = enc.type
         df = estimator.main_effects(term).copy() if (ety != "factor" or lumped) else pd.DataFrame({
@@ -798,9 +852,9 @@ def _plotnine_single_effect(
                 p = p + p9.aes(color="mid") + ct.scale_color_theme(theme)
         return p
 
-    xtag, ytag = tags[0], tags[1]
-    xenc = estimator._encoder(tag=xtag, order=2)
-    yenc = estimator._encoder(tag=ytag, order=2)
+    enc_ord = 2 if include_inter else 1
+    xenc = estimator._encoder(tag=xtag, order=enc_ord)
+    yenc = estimator._encoder(tag=ytag, order=enc_ord)
     xety, yety = xenc.type, yenc.type
     xfrm = xenc.frame if (xety != "factor" or lumped) else pd.DataFrame({xtag: pd.Categorical(xenc.olvs, categories=xenc.olvs)})
     yfrm = yenc.frame if (yety != "factor" or lumped) else pd.DataFrame({ytag: pd.Categorical(yenc.olvs, categories=yenc.olvs)})
@@ -810,10 +864,10 @@ def _plotnine_single_effect(
         xval = xfrm[xtag].unique() if xety == "factor" else np.linspace(xenc.bounds[0], xenc.bounds[1], xres)
         yval = yfrm[ytag].unique() if yety == "factor" else np.linspace(yenc.bounds[0], yenc.bounds[1], yres)
         grid_df = pd.DataFrame({xtag: np.repeat(xval, len(yval)), ytag: np.tile(yval, len(xval))})
-        grid_df["mid"] = estimator._effect(term=term, x=grid_df)
+        grid_df["mid"] = estimator._effect(term=inter_term, x=grid_df) if (include_inter and inter_term is not None) else np.zeros(len(grid_df), dtype=float)
         if intercept:
             grid_df["mid"] += estimator.intercept_
-        if main_effects:
+        if eff_main:
             grid_df["mid"] += estimator._effect(term=xtag, x=grid_df) + estimator._effect(term=ytag, x=grid_df)
         p = (
             p9.ggplot(grid_df, p9.aes(x=xtag, y=ytag, fill="mid"))
@@ -877,20 +931,33 @@ def plotnine_effect(
             lumped=lumped,
             **kwargs,
         )
-        if resolved_limits is not None and ":" not in t:
+        if resolved_limits is not None and ":" not in t and "*" not in t and "+" not in t:
             p = p + p9.coord_cartesian(ylim=resolved_limits)
         plots.append(p)
     return plots[0] if len(plots) == 1 else plots
 
 
-def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap"] = "barplot", theme=None, terms=None, max_nterms=30, **kwargs):
+def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap", "boxplot"] = "barplot", theme=None, terms=None, max_nterms=30, **kwargs):
     """Plot Term and Variable Importance using plotnine."""
     _require_plotnine()
+    style = utils.match_arg(style, ["barplot", "heatmap", "boxplot"])
     imp_df = importance.importance.copy()
     if terms is not None:
         imp_df = imp_df[imp_df["term"].isin(terms)]
     if style != "heatmap" and max_nterms is not None:
         imp_df = imp_df.head(max_nterms)
+    if style == "boxplot":
+        sel = imp_df["term"].tolist()[::-1]
+        df_box = importance.predictions[sel].melt(var_name="term", value_name="effect")
+        df_box["term"] = pd.Categorical(df_box["term"], categories=sel, ordered=True)
+        p = (
+            p9.ggplot(df_box, p9.aes(x="term", y="effect"))
+            + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+            + _safe_geom(p9.geom_boxplot, **kwargs)
+            + p9.coord_flip()
+            + p9.labs(x="", y="effect")
+        )
+        return p
     if style == "barplot":
         imp_df["term"] = pd.Categorical(imp_df["term"], categories=imp_df["term"].iloc[::-1], ordered=True)
         p = (
@@ -926,9 +993,10 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
 def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "barplot"] = "waterfall", theme=None, **kwargs):
     """Plot Prediction Breakdowns using plotnine."""
     _require_plotnine()
+    style = utils.match_arg(style, ["waterfall", "barplot"])
     brk_df = breakdown.breakdown.copy()
-    brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
     if style == "barplot":
+        brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
         return (
             p9.ggplot(brk_df, p9.aes(x="term", y="mid"))
             + _safe_geom(p9.geom_col, **kwargs)
@@ -936,25 +1004,36 @@ def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "bar
             + p9.labs(x="", y="effect")
         )
     intercept = breakdown.intercept
-    cs = np.cumsum(np.r_[intercept, brk_df["mid"]])
-    brk_df["xmin"], brk_df["xmax"] = cs[:-1], cs[1:]
-    brk_df["ymin"] = brk_df["term"].cat.codes + 1 - 0.4
-    brk_df["ymax"] = brk_df["term"].cat.codes + 1 + 0.4
+    cs = np.cumsum(np.r_[intercept, brk_df["mid"].to_numpy()])
+    df_wf = brk_df.iloc[::-1].reset_index(drop=True)
+    df_wf["xmin"] = cs[:-1][::-1]
+    df_wf["xmax"] = cs[1:][::-1]
+    y_pos = np.arange(1, len(df_wf) + 1, dtype=float)
+    df_wf["ymin"] = y_pos - 0.35
+    df_wf["ymax"] = y_pos + 0.35
+    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+    pos_col, neg_col = th.palette(2)
+    df_wf["sign"] = np.where(df_wf["mid"] >= 0, "positive", "negative")
     return (
-        p9.ggplot(brk_df, p9.aes(y="term"))
-        + _safe_geom(p9.geom_vline, xintercept=intercept, size=0.5)
-        + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax"), **kwargs)
-        + p9.labs(x="yhat (link)", y="")
+        p9.ggplot(df_wf)
+        + _safe_geom(p9.geom_vline, xintercept=intercept, linetype="dashed", color="#666666")
+        + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="sign"), **kwargs)
+        + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
+        + p9.scale_y_continuous(breaks=y_pos.tolist(), labels=df_wf["term"].tolist())
+        + p9.labs(x="yhat (link)", y="", fill="")
     )
 
 
 def plotnine_conditional(conditional: MIDConditional, **kwargs):
     """Plot Conditional Expectations using plotnine."""
     _require_plotnine()
+    var = conditional.variable
+    pd_curve = conditional.conditional.groupby(var, as_index=False)["yhat"].mean()
     return (
-        p9.ggplot(conditional.conditional, p9.aes(x=conditional.variable, y="yhat", group=".id"))
-        + _safe_geom(p9.geom_line, alpha=0.35, **kwargs)
-        + p9.labs(x=conditional.variable, y="yhat")
+        p9.ggplot(conditional.conditional, p9.aes(x=var, y="yhat", group=".id"))
+        + _safe_geom(p9.geom_line, color="#2B5C8F", alpha=0.25, **kwargs)
+        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat", group=1), data=pd_curve, color="#D64550", size=1.1)
+        + p9.labs(x=var, y="yhat")
     )
 
 
@@ -963,14 +1042,14 @@ def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
     _require_plotnine()
     s_df = sensitivity.sensitivity.copy()
     order_cats = s_df["term"].iloc[::-1].tolist()
-    df = s_df.melt(id_vars=["term", "order"], value_vars=["SU", "SC"], var_name="component", value_name="index")
+    df = s_df.melt(id_vars=["term", "order"], value_vars=["structural", "correlative"], var_name="component", value_name="index")
     df["term"] = pd.Categorical(df["term"], categories=order_cats, ordered=True)
     return (
         p9.ggplot(df, p9.aes(x="term", y="index", fill="component"))
         + _safe_geom(p9.geom_col, **kwargs)
         + p9.coord_flip()
         + ct.scale_fill_theme(theme or "ukiyoe")
-        + p9.labs(x="", y="Sensitivity Index (S = SU + SC)", fill="component")
+        + p9.labs(x="", y="Sensitivity Index", fill="component")
     )
 
 

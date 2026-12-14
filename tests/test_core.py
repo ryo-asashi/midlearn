@@ -138,8 +138,8 @@ class TestMidlearnNative(unittest.TestCase):
 
         sen = exp1.sensitivity(by="term")
         df_s = sen.sensitivity
-        self.assertTrue(np.allclose(df_s["SU"] + df_s["SC"], df_s["S"]))
-        self.assertAlmostEqual(float(df_s["S"].sum()), 1.0, places=6)
+        self.assertTrue(np.allclose(df_s["structural"] + df_s["correlative"], df_s["total"]))
+        self.assertAlmostEqual(float(df_s["total"].sum()), 1.0, places=6)
 
         # MIDList & multi-row breakdown
         ml = MIDList({"exp1": exp1, "exp1_sub": exp1.subset(["x1", "x2"])})
@@ -276,8 +276,25 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(m2.subset("x1*x2").terms_, ["x1", "x2", "x1:x2"])
         self.assertEqual(m2.subset("x1 + x1:x2").terms_, ["x1", "x1:x2"])
         self.assertEqual(set(m2.coef("x1+x2").keys()), {"x1", "x2"})
-        axes_star = m2.plot("x1*x2")
-        self.assertEqual(len(axes_star), 3)
+        ax_star = m2.plot("x1*x2")
+        ax_plus = m2.plot("x1+x2")
+        ax_persp_star = m2.persp(terms=["x1*x2"])
+        self.assertEqual(ax_star.get_xlabel(), "x1")
+        self.assertEqual(ax_plus.get_xlabel(), "x1")
+        self.assertEqual(ax_persp_star.get_xlabel(), "x1")
+
+        # Waterfall starts at intercept from top bar and ends at prediction at bottom bar
+        brk = m2.breakdown(row=0)
+        ax_wf = brk.plot()
+        top_patch = ax_wf.patches[-1]  # y_pos = len - 1 (top bar)
+        bot_patch = ax_wf.patches[0]   # y_pos = 0 (bottom bar)
+        self.assertAlmostEqual(top_patch.get_x(), brk.intercept, places=6)
+        self.assertAlmostEqual(bot_patch.get_x() + bot_patch.get_width(), brk.prediction, places=6)
+
+        # MIDConditional subsamples large datasets by default & has _repr_html_
+        cond_io = m2.conditional("x1")
+        self.assertEqual(len(cond_io.observed), 500)
+        self.assertIn("<table", cond_io._repr_html_())
         plt.close("all")
 
         # Weight scale invariance (with and without penalty)

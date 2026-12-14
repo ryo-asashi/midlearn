@@ -919,8 +919,11 @@ class MIDConditional:
         Evaluation data. Uses training data if ``None``.
     n_points : int, default=25
         Number of grid points for numeric features.
-    keep_effects : bool, default=True
+    keep_effects : bool, default=False
         Whether to store term-level ICE contributions.
+    max_obs : int or None, default=500
+        Maximum number of observations to evaluate ICE curves on.
+        When exceeded, observations are subsampled for speed and readability.
     target : int, default=0
         Target output index for multi-output models.
     """
@@ -932,7 +935,8 @@ class MIDConditional:
         pred_type: Literal["response", "link"] = "response",
         data: pd.DataFrame | None = None,
         n_points: int = 25,
-        keep_effects: bool = True,
+        keep_effects: bool = False,
+        max_obs: int | None = 500,
         target: int = 0,
     ):
         check_is_fitted(estimator)
@@ -940,6 +944,9 @@ class MIDConditional:
             raise ValueError(f"Variable '{variable}' not found in fitted features.")
         obs_src = (estimator._train_X_ if data is None else estimator._validate_X(data)).copy()
         obs_src = obs_src.reset_index(drop=True)
+        if max_obs is not None and len(obs_src) > max_obs:
+            idx_sub = np.linspace(0, len(obs_src) - 1, int(max_obs), dtype=int)
+            obs_src = obs_src.iloc[idx_sub].reset_index(drop=True)
         obs_src[".id"] = np.arange(len(obs_src))
 
         enc = estimator.main_encoders_.get(variable) or estimator.inter_encoders_.get(variable)
@@ -990,6 +997,12 @@ class MIDConditional:
 
     def terms(self) -> list[str]:
         return list(self.observed_effects.columns) if self.observed_effects is not None else []
+
+    def __repr__(self) -> str:
+        return f"MIDConditional(variable={self.variable!r}, n_obs={len(self.observed)}, n_points={len(self.values)})"
+
+    def _repr_html_(self) -> str:
+        return self.conditional.head(20).to_html(index=False)
 
     def plot(self, *args, **kwargs):
         from . import plotting
@@ -1076,10 +1089,10 @@ class MIDSensitivity:
         self.sensitivity = pd.DataFrame({
             "term": list(df_eval.columns),
             "order": orders,
-            "S": s,
-            "SU": su,
-            "SC": sc,
-        }).sort_values("S", ascending=False, ignore_index=True)
+            "structural": su,
+            "correlative": sc,
+            "total": s,
+        }).sort_values("total", ascending=False, ignore_index=True)
         self.total_variance = total_var
 
     def terms(self) -> list[str]:
