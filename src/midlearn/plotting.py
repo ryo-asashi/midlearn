@@ -512,10 +512,31 @@ def plot_importance(
 
     ax = _get_ax(ax)
     if style == "barplot":
+        from matplotlib.cm import ScalarMappable
+        from matplotlib.patches import Patch
+
         df_plot = imp_df.iloc[::-1]
-        th = _resolve_theme(theme, "sequential")
-        cols = th.palette(len(df_plot)) if theme is not None else "#2B5C8F"
-        ax.barh(df_plot["term"], df_plot["importance"], color=cols, **kwargs)
+        if theme is not None:
+            th = _resolve_theme(theme, "sequential")
+            if th.theme_type == "qualitative":
+                orders = sorted(df_plot["order"].unique())
+                ord_pal = th.palette(len(orders))
+                ord_map = dict(zip(orders, ord_pal))
+                cols = [ord_map[o] for o in df_plot["order"]]
+                ax.barh(df_plot["term"], df_plot["importance"], color=cols, **kwargs)
+                handles = [Patch(facecolor=ord_map[o], label=f"order {o}") for o in orders]
+                ax.legend(handles=handles, title="order", frameon=False)
+            else:
+                vals = df_plot["importance"].to_numpy(dtype=float)
+                norm = _make_color_norm(th, vals, vcenter=0.0)
+                cmap = th.to_cmap()
+                cols = [cmap(norm(v)) for v in vals]
+                ax.barh(df_plot["term"], df_plot["importance"], color=cols, **kwargs)
+                sm = ScalarMappable(norm=norm, cmap=cmap)
+                sm.set_array([])
+                plt.colorbar(sm, ax=ax, label="importance")
+        else:
+            ax.barh(df_plot["term"], df_plot["importance"], color="#2B5C8F", **kwargs)
         ax.set_xlabel(f"importance ({importance.measure})")
     elif style == "heatmap":
         vars_u = _sorted_heatmap_vars(imp_df)
@@ -538,16 +559,38 @@ def plot_importance(
         ax.set_yticks(range(len(vars_u)))
         ax.set_yticklabels(vars_u)
     elif style == "boxplot":
+        from matplotlib.cm import ScalarMappable
+        from matplotlib.patches import Patch
+
         sel = imp_df["term"].tolist()[::-1]
         data_boxes = [importance.predictions[t].to_numpy() for t in sel]
         if theme is not None:
             th = _resolve_theme(theme, "qualitative")
-            cols = th.palette(len(sel))
             pa = kwargs.pop("patch_artist", True)
             bp = ax.boxplot(data_boxes, vert=False, tick_labels=sel, patch_artist=pa, **kwargs)
-            if pa:
-                for patch, col in zip(bp["boxes"], cols):
-                    patch.set_facecolor(col)
+            if th.theme_type == "qualitative":
+                ord_map_term = dict(zip(imp_df["term"], imp_df["order"]))
+                orders = sorted(imp_df["order"].unique())
+                ord_pal = th.palette(len(orders))
+                ord_col = dict(zip(orders, ord_pal))
+                cols = [ord_col[ord_map_term[t]] for t in sel]
+                if pa:
+                    for patch, col in zip(bp["boxes"], cols):
+                        patch.set_facecolor(col)
+                handles = [Patch(facecolor=ord_col[o], label=f"order {o}") for o in orders]
+                ax.legend(handles=handles, title="order", frameon=False)
+            else:
+                imp_map = dict(zip(imp_df["term"], imp_df["importance"]))
+                vals = np.array([imp_map[t] for t in sel], dtype=float)
+                norm = _make_color_norm(th, vals, vcenter=0.0)
+                cmap = th.to_cmap()
+                cols = [cmap(norm(v)) for v in vals]
+                if pa:
+                    for patch, col in zip(bp["boxes"], cols):
+                        patch.set_facecolor(col)
+                sm = ScalarMappable(norm=norm, cmap=cmap)
+                sm.set_array([])
+                plt.colorbar(sm, ax=ax, label="importance")
         else:
             ax.boxplot(data_boxes, vert=False, tick_labels=sel, **kwargs)
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
@@ -701,20 +744,45 @@ def plot_conditional(
 
 def plot_sensitivity(
     sensitivity: MIDSensitivity,
+    style: Literal["barplot", "heatmap"] = "barplot",
     theme: str | ct.colortheme | None = None,
     max_nterms: int | None = 20,
     ax=None,
     **kwargs,
 ):
     """Plot Sensitivity Indices."""
+    style = utils.match_arg(style, ["barplot", "heatmap"])
     df = sensitivity.sensitivity.copy()
+    ax = _get_ax(ax)
+    if style == "heatmap":
+        imp_like = df[["term", "order", "total"]].rename(columns={"total": "importance"})
+        vars_u = _sorted_heatmap_vars(imp_like)
+        mat = np.zeros((len(vars_u), len(vars_u)), dtype=float)
+        idx_map = {v: i for i, v in enumerate(vars_u)}
+        for _, row in df.iterrows():
+            tags = str(row["term"]).split(":")
+            a = tags[0]
+            b = tags[1] if len(tags) > 1 else tags[0]
+            i, j = idx_map[a], idx_map[b]
+            mat[i, j] = mat[j, i] = float(row["total"])
+        th = _resolve_theme(theme if theme is not None else "grayscale", "sequential")
+        hm_kwargs = dict(kwargs)
+        if "norm" not in hm_kwargs and "vmin" not in hm_kwargs and "vmax" not in hm_kwargs:
+            hm_kwargs["norm"] = _make_color_norm(th, mat, vcenter=0.0)
+        im = ax.imshow(mat, cmap=th.to_cmap(), aspect="auto", **hm_kwargs)
+        plt.colorbar(im, ax=ax, label="total sensitivity")
+        ax.set_xticks(range(len(vars_u)))
+        ax.set_xticklabels(vars_u, rotation=45, ha="right")
+        ax.set_yticks(range(len(vars_u)))
+        ax.set_yticklabels(vars_u)
+        return ax
+
     if max_nterms is not None:
         df = df.head(max_nterms)
     df_plot = df.iloc[::-1].reset_index(drop=True)
 
     th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
     c_su, c_sc = th.palette(2)
-    ax = _get_ax(ax)
     y_pos = np.arange(len(df_plot))
     ax.barh(y_pos, df_plot["structural"], color=c_su, label="structural", **kwargs)
     ax.barh(y_pos, df_plot["correlative"], left=df_plot["structural"], color=c_sc, label="correlative", **kwargs)
@@ -1023,18 +1091,23 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
         )
         if theme is not None:
             t_obj = ct.colortheme(theme)
-            cols = t_obj.palette(len(sel))
-            p = (
-                p
-                + _safe_geom(p9.geom_boxplot, p9.aes(fill="term"), show_legend=False, **kwargs)
-                + p9.scale_fill_manual(values=cols)
-            )
+            if t_obj.theme_type == "qualitative":
+                ord_map_term = dict(zip(imp_df["term"], imp_df["order"].astype(str)))
+                ord_cats = sorted(imp_df["order"].astype(str).unique())
+                df_box["order"] = pd.Categorical(df_box["term"].map(ord_map_term), categories=ord_cats, ordered=True)
+                p = p + _safe_geom(p9.geom_boxplot, p9.aes(fill="order"), **kwargs) + ct.scale_fill_theme(t_obj)
+            else:
+                imp_map = dict(zip(imp_df["term"], imp_df["importance"]))
+                df_box["importance"] = df_box["term"].map(imp_map)
+                p = p + _safe_geom(p9.geom_boxplot, p9.aes(fill="importance"), **kwargs) + ct.scale_fill_theme(t_obj)
         else:
             p = p + _safe_geom(p9.geom_boxplot, **kwargs)
         p = p + p9.coord_flip() + p9.labs(x="", y="effect")
         return p
     if style == "barplot":
         imp_df["term"] = pd.Categorical(imp_df["term"], categories=imp_df["term"].iloc[::-1], ordered=True)
+        ord_cats = sorted(imp_df["order"].astype(str).unique())
+        imp_df["order_cat"] = pd.Categorical(imp_df["order"].astype(str), categories=ord_cats, ordered=True)
         p = (
             p9.ggplot(imp_df, p9.aes(x="term", y="importance"))
             + _safe_geom(p9.geom_col, **kwargs)
@@ -1043,7 +1116,10 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
         )
         if theme is not None:
             t_obj = ct.colortheme(theme)
-            p = p + p9.aes(fill="order" if t_obj.theme_type == "qualitative" else "importance") + ct.scale_fill_theme(t_obj)
+            if t_obj.theme_type == "qualitative":
+                p = p + p9.aes(fill="order_cat") + ct.scale_fill_theme(t_obj) + p9.labs(fill="order")
+            else:
+                p = p + p9.aes(fill="importance") + ct.scale_fill_theme(t_obj)
         return p
 
     vars_u = _sorted_heatmap_vars(imp_df)
@@ -1154,14 +1230,43 @@ def plotnine_conditional(
         + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat"), data=pd_curve, inherit_aes=False, color="#D64550", size=1.1)
     )
     if points:
-        p = p + _safe_geom(p9.geom_point, p9.aes(x=var, y="yhat"), data=obs_df, inherit_aes=False, color="#1A1A1A", size=1.2, alpha=0.55)
+        p = p + _safe_geom(p9.geom_point, p9.aes(x=var, y="yhat"), data=obs_df, inherit_aes=False, color="#1A1A1A", size=0.8, alpha=0.3)
     return p + p9.labs(x=var, y="yhat")
 
 
-def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
+def plotnine_sensitivity(
+    sensitivity: MIDSensitivity,
+    style: Literal["barplot", "heatmap"] = "barplot",
+    theme=None,
+    max_nterms: int | None = 20,
+    **kwargs,
+):
     """Plot Sensitivity Indices using plotnine."""
     _require_plotnine()
+    style = utils.match_arg(style, ["barplot", "heatmap"])
     s_df = sensitivity.sensitivity.copy()
+    if style == "heatmap":
+        imp_like = s_df[["term", "order", "total"]].rename(columns={"total": "importance"})
+        vars_u = _sorted_heatmap_vars(imp_like)
+        split_terms = s_df["term"].str.split(":", expand=True)
+        if split_terms.shape[1] == 1:
+            split_terms[1] = split_terms[0]
+        else:
+            split_terms[1] = split_terms[1].fillna(split_terms[0])
+        df1 = pd.DataFrame({"x": split_terms[0], "y": split_terms[1], "total": s_df["total"]})
+        df2 = pd.DataFrame({"x": split_terms[1], "y": split_terms[0], "total": s_df["total"]})
+        df = pd.concat([df1, df2]).drop_duplicates(ignore_index=True)
+        df["x"] = pd.Categorical(df["x"], categories=vars_u, ordered=True)
+        df["y"] = pd.Categorical(df["y"], categories=vars_u[::-1], ordered=True)
+        return (
+            p9.ggplot(df, p9.aes(x="x", y="y", fill="total"))
+            + _safe_geom(p9.geom_tile, **kwargs)
+            + ct.scale_fill_theme(theme or "grayscale")
+            + p9.labs(x="", y="", fill="total sensitivity")
+        )
+
+    if max_nterms is not None:
+        s_df = s_df.head(max_nterms)
     order_cats = s_df["term"].iloc[::-1].tolist()
     df = s_df.melt(id_vars=["term", "order"], value_vars=["structural", "correlative"], var_name="component", value_name="index")
     df["term"] = pd.Categorical(df["term"], categories=order_cats, ordered=True)
@@ -1174,18 +1279,37 @@ def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
     )
 
 
-def plotnine_midlist(midlist: MIDList, terms: str | None = None, theme=None, **kwargs):
+def plotnine_midlist(midlist: MIDList, terms: str | list[str] | None = None, theme=None, ncols: int = 3, **kwargs):
     """Compare MID Collection Objects using plotnine."""
     _require_plotnine()
     from .api import MIDRegressor
     if len(midlist) > 0 and isinstance(midlist[0], MIDRegressor):
-        term = (terms[0] if isinstance(terms, list) else terms) or midlist[0].terms()[0]
-        dfs = [m.main_effects(term).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items)]
+        term_list = _resolve_plot_terms(midlist[0], terms=terms)
+        if len(term_list) == 1:
+            t = term_list[0]
+            dfs = [m.main_effects(t).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items) if t in m.terms()]
+            df = pd.concat(dfs, ignore_index=True)
+            return (
+                p9.ggplot(df, p9.aes(x=t, y=".effect", color="model"))
+                + _safe_geom(p9.geom_line, **kwargs)
+                + ct.scale_color_theme(theme or "ukiyoe")
+                + p9.labs(x=t, y="effect", color="model")
+            )
+        dfs = []
+        for t in term_list:
+            for lbl, m in zip(midlist.labels, midlist.items):
+                if t in m.terms() and ":" not in t:
+                    sub = m.main_effects(t).rename(columns={t: "x"})[["x", ".effect"]].copy()
+                    sub["term"] = t
+                    sub["model"] = lbl
+                    dfs.append(sub)
         df = pd.concat(dfs, ignore_index=True)
+        df["term"] = pd.Categorical(df["term"], categories=term_list, ordered=True)
         return (
-            p9.ggplot(df, p9.aes(x=term, y=".effect", color="model"))
+            p9.ggplot(df, p9.aes(x="x", y=".effect", color="model"))
             + _safe_geom(p9.geom_line, **kwargs)
+            + p9.facet_wrap("~term", scales="free", ncol=min(ncols, len(term_list)))
             + ct.scale_color_theme(theme or "ukiyoe")
-            + p9.labs(x=term, y="effect", color="model")
+            + p9.labs(x="", y="effect", color="model")
         )
     raise TypeError("plotnine_midlist currently supports MIDList of MIDRegressor.")

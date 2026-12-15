@@ -389,9 +389,26 @@ class TestMidlearnNative(unittest.TestCase):
         imp = exp_asym.importance()
         ax_bp = imp.plot(style="boxplot", theme="ukiyoe")
         self.assertEqual(len(ax_bp.patches), len(imp.importance))
-        expected_cols = colortheme("ukiyoe").palette(len(imp.importance))
+        ord_pal = colortheme("ukiyoe").palette(2)
+        ord_map = dict(zip(imp.importance["term"], imp.importance["order"]))
+        sel_terms = imp.importance["term"].tolist()[::-1]
+        expected_cols = [ord_pal[0 if ord_map[t] == 1 else 1].upper() for t in sel_terms]
         actual_cols = [to_hex(p.get_facecolor()).upper() for p in ax_bp.patches]
-        self.assertEqual(actual_cols, [c.upper() for c in expected_cols])
+        self.assertEqual(actual_cols, expected_cols)
+
+        # imp.plot(theme='azurerose') & boxplot(theme='azurerose') use importance norm (not middle white for middle bar)
+        ax_bar_div = imp.plot(theme="azurerose")
+        for patch in ax_bar_div.patches:
+            self.assertNotEqual(to_hex(patch.get_facecolor()).upper(), "#F7F7F7")
+        ax_bp_div = imp.plot(style="boxplot", theme="azurerose")
+        for patch in ax_bp_div.patches:
+            self.assertNotEqual(to_hex(patch.get_facecolor()).upper(), "#F7F7F7")
+
+        # sensitivity(style='heatmap') and breakdown(rows=0) vs breakdown(rows=[0])
+        ax_sen_hm = exp_asym.sensitivity().plot(style="heatmap", theme="azurerose")
+        self.assertIsNotNone(ax_sen_hm.images[0])
+        self.assertIsInstance(exp_asym.breakdown(rows=0), MIDBreakdown)
+        self.assertIsInstance(exp_asym.breakdown(rows=[0]), MIDList)
 
         # 5. breakdown.plot() keeps only intercept axvline and draws connector vlines between bars
         brk = exp_asym.breakdown(row=0)

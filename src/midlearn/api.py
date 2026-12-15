@@ -585,15 +585,16 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         """Compute term or variable importance (:class:`MIDImportance`)."""
         return MIDImportance(estimator=self, data=data, **kwargs)
 
-    def breakdown(self, data: pd.DataFrame | None = None, **kwargs) -> MIDBreakdown | MIDList:
+    def breakdown(self, data: pd.DataFrame | None = None, rows: int | list[int] | np.ndarray = 0, **kwargs) -> MIDBreakdown | MIDList:
         """Compute local prediction breakdown(s) (:class:`MIDBreakdown` or :class:`MIDList`)."""
-        rows = kwargs.pop("rows", None)
-        if rows is not None and not isinstance(rows, (int, np.integer)):
-            by = kwargs.pop("by", "term")
-            target = kwargs.pop("target", 0)
-            items = [MIDBreakdown(estimator=self, data=data, row=int(r), by=by, target=target) for r in rows]
-            return MIDList(items, labels=[f"row_{r}" for r in rows])
-        return MIDBreakdown(estimator=self, data=data, **kwargs)
+        if "row" in kwargs:
+            rows = kwargs.pop("row")
+        if isinstance(rows, (int, np.integer)):
+            return MIDBreakdown(estimator=self, data=data, row=int(rows), **kwargs)
+        by = kwargs.pop("by", "term")
+        target = kwargs.pop("target", 0)
+        items = [MIDBreakdown(estimator=self, data=data, row=int(r), by=by, target=target) for r in rows]
+        return MIDList(items, labels=[f"row_{r}" for r in rows])
 
     def conditional(self, variable: str, **kwargs) -> MIDConditional:
         """Compute Individual Conditional Expectations (:class:`MIDConditional`)."""
