@@ -1,0 +1,28 @@
+/* Custom styling for midlearn documentation (pydata-sphinx-theme) */
+
+html[data-theme="light"] {
+  --pst-color-primary: #1d3557;
+  --pst-color-secondary: #2d98cf;
+  --pst-color-accent: #fa9a29;
+}
+
+html[data-theme="dark"] {
+  --pst-color-primary: #5eb8e6;
+  --pst-color-secondary: #fa9a29;
+  --pst-color-accent: #fa9a29;
+}
+
+.navbar-brand img {
+  height: 28px;
+  width: auto;
+  border-radius: 4px;
+}
+
+.bd-main .bd-content .bd-article-container {
+  max-width: 64rem;
+}
+
+/* Keep API property/attribute signatures clean */
+dl.py > dt {
+  border-radius: 4px;
+}

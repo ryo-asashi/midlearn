@@ -2,8 +2,6 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
-# Imports
-
 import sys
 import datetime
 from pathlib import Path
@@ -24,7 +22,7 @@ release = version
 
 # General Configuration
 
-needs_sphinx = "2.1.0"
+needs_sphinx = "6.0"
 
 extensions = [
     "sphinx.ext.autodoc",
@@ -32,44 +30,57 @@ extensions = [
     "sphinx.ext.intersphinx",
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
-    "sphinx_rtd_theme",
     "myst_nb",
 ]
 
-## Options for source files
-
-exclude_patterns = []
-
-## Options for templating
-
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 templates_path = ["_templates"]
 
-# Builder options
+# Options for HTML output
 
-## Options for HTML output
-
-html_theme = "sphinx_rtd_theme"
-html_theme_options = {
-    "includehidden": False,
-    #"logo_only": True,
-}
-#html_logo = "../logo/logo.svg"
+html_theme = "pydata_sphinx_theme"
+html_logo = "../logo/logo.svg"
 html_favicon = "../logo/logo.svg"
-html_js_files = ["custom.js"]
 html_static_path = ["_static"]
+html_css_files = ["custom.css"]
+
+html_theme_options = {
+    "logo": {
+        "text": "midlearn",
+    },
+    "icon_links": [
+        {
+            "name": "GitHub",
+            "url": "https://github.com/ryo-asashi/midlearn/",
+            "icon": "fa-brands fa-github",
+        },
+        {
+            "name": "midr (R)",
+            "url": "https://ryo-asashi.github.io/midr/",
+            "icon": "fa-brands fa-r-project",
+        },
+    ],
+    "navbar_align": "left",
+    "show_nav_level": 2,
+    "navigation_with_keys": True,
+    "show_toc_level": 2,
+    "secondary_sidebar_items": ["page-toc", "sourcelink"],
+    "footer_start": ["copyright"],
+    "footer_end": ["sphinx-version", "theme-version"],
+}
 
 # Extension options
 
-# autosummary
-# https://www.sphinx-doc.org/ja/master/usage/extensions/autosummary.html
 autosummary_generate = True
+napoleon_numpy_docstring = True
+napoleon_google_docstring = False
 
-# intersphinx
-# https://www.sphinx-doc.org/en/master/usage/extensions/intersphinx.html
 intersphinx_mapping = {
+    "python": ("https://docs.python.org/3/", None),
+    "numpy": ("https://numpy.org/doc/stable/", None),
+    "pandas": ("https://pandas.pydata.org/docs/", None),
     "sklearn": ("https://scikit-learn.org/stable/", None),
 }
 
 # myst-nb
-# https://myst-nb.readthedocs.io/en/latest/configuration.html
 nb_execution_mode = "off"

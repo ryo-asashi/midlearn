@@ -27,6 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 plotnine = ["plotnine>=0.13", "mizani>=0.11"]
 shap = ["shap>=0.44"]
+docs = ["sphinx>=7.0", "pydata-sphinx-theme>=0.15", "myst-nb>=1.0"]
 all = ["plotnine>=0.13", "mizani>=0.11", "shap>=0.44"]
 
 [project.urls]
