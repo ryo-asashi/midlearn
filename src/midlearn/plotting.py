@@ -1848,7 +1848,7 @@ def plotnine_midlist(
     if len(midlist) == 0:
         raise ValueError("MIDList is empty.")
     first = midlist[0]
-    eff_style, _, use_cbar, _, _, x_vals, _ = _resolve_midlist_style_and_colors(
+    eff_style, _, use_cbar, _, _, x_vals, labels_numeric = _resolve_midlist_style_and_colors(
         midlist, style=style, theme=theme, colorbar=colorbar
     )
 
@@ -1909,6 +1909,8 @@ def plotnine_midlist(
                         + ct.scale_color_theme(theme or "neon")
                         + p9.labs(x="model", y="effect", color=t)
                     )
+                if not labels_numeric:
+                    p = p + p9.scale_x_continuous(breaks=x_vals.tolist(), labels=list(midlist.labels))
             elif enc_t.type == "factor":
                 if use_cbar:
                     p = (
@@ -1970,6 +1972,8 @@ def plotnine_midlist(
                 + ct.scale_color_theme(theme or "ukiyoe")
                 + p9.labs(x="model", y=val_col, color="term")
             )
+            if not labels_numeric:
+                p = p + p9.scale_x_continuous(breaks=x_vals.tolist(), labels=list(midlist.labels))
             return _apply_legend_p9(p, legend)
         order = merged.mean(axis=1).sort_values(ascending=True).index.tolist()
         df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
@@ -2004,6 +2008,8 @@ def plotnine_midlist(
                 + ct.scale_color_theme(theme or "ukiyoe")
                 + p9.labs(x="model", y="effect", color="term")
             )
+            if not labels_numeric:
+                p = p + p9.scale_x_continuous(breaks=x_vals.tolist(), labels=list(midlist.labels))
             return _apply_legend_p9(p, legend)
         order = merged.abs().max(axis=1).sort_values(ascending=True).index.tolist()
         df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
@@ -2043,6 +2049,8 @@ def plotnine_midlist(
                     + ct.scale_color_theme(theme or "ukiyoe")
                     + p9.labs(x="model", y="mean yhat", color=vcol)
                 )
+            if not labels_numeric:
+                p = p + p9.scale_x_continuous(breaks=x_vals.tolist(), labels=list(midlist.labels))
         elif use_cbar:
             p = (
                 p9.ggplot(df, p9.aes(x=vcol, y="yhat", color=".level", group="model"))

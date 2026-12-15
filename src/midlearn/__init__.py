@@ -13,6 +13,7 @@ from .options import get_option, set_option, reset_options, config_context
 from .api import (
     MIDRegressor,
     MIDExplainer,
+    SurvMIDExplainer,
     MIDImportance,
     MIDBreakdown,
     MIDConditional,
@@ -47,6 +48,7 @@ __all__ = [
     "config_context",
     "MIDRegressor",
     "MIDExplainer",
+    "SurvMIDExplainer",
     "MIDImportance",
     "MIDBreakdown",
     "MIDConditional",

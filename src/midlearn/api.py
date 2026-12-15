@@ -176,6 +176,12 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self.n_features_in_ = X_df.shape[1]
         self.feature_names_in_ = list(X_df.columns)
         self.n_outputs_ = 1 if y_arr.ndim == 1 else y_arr.shape[1]
+        if isinstance(y, pd.DataFrame):
+            self.target_names_ = [str(c) for c in y.columns]
+        elif isinstance(y, pd.Series) and y.name is not None:
+            self.target_names_ = [str(y.name)]
+        else:
+            self.target_names_ = [f"target_{j}" for j in range(self.n_outputs_)]
         self.link_ = get_link(self.link)
         self.terms_ = resolve_terms(
             self.feature_names_in_,
@@ -597,7 +603,11 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         """
         check_is_fitted(self)
         if labels is None:
-            labels = [f"target_{j}" for j in range(self.n_outputs_)]
+            t_names = getattr(self, "target_names_", None)
+            if t_names is not None and len(t_names) == self.n_outputs_:
+                labels = list(t_names)
+            else:
+                labels = [f"target_{j}" for j in range(self.n_outputs_)]
         return MIDList([_MIDTargetView(self, j) for j in range(self.n_outputs_)], labels=labels)
 
     def importance(
@@ -703,13 +713,13 @@ class _MIDTargetView(BaseEstimator):
             raise IndexError(f"target={target} out of range for n_outputs_={base.n_outputs_}.")
         self._base = base
         self._target = int(target)
+        self.is_fitted_ = True
 
     def fit(self, X=None, y=None):
         raise TypeError("_MIDTargetView is a read-only view; call fit() on the parent MIDRegressor.")
 
-    @property
-    def is_fitted_(self) -> bool:
-        return getattr(self._base, "is_fitted_", True)
+    def __sklearn_is_fitted__(self) -> bool:
+        return bool(getattr(self._base, "is_fitted_", True))
 
     @property
     def n_outputs_(self) -> int:
@@ -996,10 +1006,13 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
             ]
             has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
             if has_varargs or len(pos_params) >= 2:
-                return np.asarray(self.predict_fn(self.estimator, X), dtype=float)
-            return np.asarray(self.predict_fn(X), dtype=float)
-        if callable(self.estimator) and not hasattr(self.estimator, "predict") and not hasattr(self.estimator, "predict_proba"):
-            return np.asarray(self.estimator(X), dtype=float)
+                res = self.predict_fn(self.estimator, X)
+            else:
+                res = self.predict_fn(X)
+            return res if isinstance(res, pd.DataFrame) else np.asarray(res, dtype=float)
+        if callable(self.estimator) and not hasattr(self.estimator, "predict") and not hasattr(self.estimator, "predict_proba") and not hasattr(self.estimator, "predict_survival_function"):
+            res = self.estimator(X)
+            return res if isinstance(res, pd.DataFrame) else np.asarray(res, dtype=float)
         if is_classifier(self.estimator):
             if not hasattr(self.estimator, "predict_proba"):
                 raise TypeError("The provided estimator must have a 'predict_proba' method.")
@@ -1036,6 +1049,166 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         if y is None:
             y = self._predict_y_estimator(X)
         return r2_score(y_true=y, y_pred=self.predict(X), sample_weight=sample_weight)
+
+
+class SurvMIDExplainer(MIDExplainer):
+    """Surrogate MID explainer for survival analysis models.
+
+    Wraps black-box survival models (such as ``scikit-survival`` estimators
+    exposing ``predict_survival_function``, ``lifelines`` models returning
+    a survival ``DataFrame``, or custom survival prediction callables) by
+    evaluating survival probabilities on a time grid ``times`` and fitting a
+    multi-output MID surrogate.
+
+    Parameters
+    ----------
+    estimator : estimator or callable
+        Fitted survival model (e.g., ``scikit-survival`` or ``lifelines``
+        estimator) or a callable returning survival probabilities.
+    times : sequence of float or None, default=None
+        Time points at which to evaluate survival probabilities. When ``None``,
+        inferred automatically from ``estimator.unique_times_`` or the survival
+        function domain and subsampled to at most ``n_times`` points.
+    n_times : int, default=20
+        Maximum number of time points to sample when ``times`` is ``None``.
+    predict_fn : callable or None, default=None
+        Optional custom survival prediction function. Supports signatures
+        ``predict_fn(estimator, X, times)``, ``predict_fn(estimator, X)``,
+        or ``predict_fn(X)``.
+    params_main, params_inter, penalty, link, basis, model_terms, interactions, split, centering, lump, mode, method, encoders, feature_names, verbose
+        Passed to :class:`MIDExplainer` / :class:`MIDRegressor`.
+    """
+
+    def __init__(
+        self,
+        estimator: Any,
+        times: Sequence[float] | np.ndarray | None = None,
+        n_times: int = 20,
+        predict_fn: Callable[..., Any] | None = None,
+        params_main: int | None = None,
+        params_inter: int | None = None,
+        penalty: float = 0.0,
+        link: str | LinkFunction | None = None,
+        basis: Literal["linear", "constant"] | tuple[Literal["linear", "constant"], Literal["linear", "constant"]] = "linear",
+        model_terms: list[str] | str | None = None,
+        interactions: bool = False,
+        split: Literal["quantile", "uniform"] | None = None,
+        centering: Literal["orthogonal", "nodal"] | None = None,
+        lump: Literal["none", "rank", "order", "auto"] = "none",
+        mode: int = 1,
+        method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
+        feature_names: list[str] | None = None,
+        verbose: int = 0,
+    ):
+        self.times = times
+        self.n_times = int(n_times)
+        super().__init__(
+            estimator=estimator,
+            target_classes=None,
+            predict_fn=predict_fn,
+            params_main=params_main,
+            params_inter=params_inter,
+            penalty=penalty,
+            link=link,
+            basis=basis,
+            model_terms=model_terms,
+            interactions=interactions,
+            split=split,
+            centering=centering,
+            lump=lump,
+            mode=mode,
+            method=method,
+            encoders=encoders,
+            feature_names=feature_names,
+            verbose=verbose,
+        )
+
+    def _subsample_times(self, raw_times: np.ndarray) -> np.ndarray:
+        arr = np.asarray(raw_times, dtype=float)
+        if len(arr) > self.n_times:
+            idx = np.linspace(0, len(arr) - 1, self.n_times, dtype=int)
+            arr = arr[idx]
+        return arr
+
+    def _resolve_times(self, surv_funcs: Any = None) -> np.ndarray:
+        if hasattr(self, "times_") and self.times_ is not None:
+            return self.times_
+        if self.times is not None:
+            return np.asarray(list(self.times), dtype=float)
+        if isinstance(surv_funcs, pd.DataFrame):
+            return self._subsample_times(surv_funcs.index.to_numpy(dtype=float))
+        if hasattr(self.estimator, "unique_times_"):
+            return self._subsample_times(self.estimator.unique_times_)
+        if surv_funcs is not None and len(surv_funcs) > 0 and hasattr(surv_funcs[0], "x"):
+            return self._subsample_times(surv_funcs[0].x)
+        raise ValueError(
+            "Could not infer evaluation 'times'. Please pass 'times' explicitly to SurvMIDExplainer."
+        )
+
+    def _predict_y_estimator(self, X) -> pd.DataFrame | np.ndarray:
+        if self.predict_fn is not None:
+            import inspect
+            sig = inspect.signature(self.predict_fn)
+            pos_params = [
+                p for p in sig.parameters.values()
+                if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
+            has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
+            if has_varargs or len(pos_params) >= 3:
+                t_grid = self._resolve_times()
+                self.times_ = t_grid
+                res = self.predict_fn(self.estimator, X, t_grid)
+            elif len(pos_params) == 2:
+                res = self.predict_fn(self.estimator, X)
+            else:
+                res = self.predict_fn(X)
+            if isinstance(res, pd.DataFrame):
+                if not hasattr(self, "times_") or self.times_ is None:
+                    try:
+                        self.times_ = np.asarray([float(c) for c in res.columns], dtype=float)
+                    except (TypeError, ValueError):
+                        self.times_ = None
+                return res
+            arr = np.asarray(res, dtype=float)
+            if arr.ndim == 2 and self.times is not None:
+                t_grid = np.asarray(list(self.times), dtype=float)
+                self.times_ = t_grid
+                return pd.DataFrame(arr, columns=list(self.times))
+            return arr
+
+        if hasattr(self.estimator, "predict_survival_function"):
+            surv_funcs = self.estimator.predict_survival_function(X)
+            t_grid = self._resolve_times(surv_funcs)
+            self.times_ = t_grid
+            cols = list(self.times) if self.times is not None else list(t_grid)
+            if isinstance(surv_funcs, pd.DataFrame):
+                src_t = surv_funcs.index.to_numpy(dtype=float)
+                S = np.column_stack([
+                    np.interp(t_grid, src_t, surv_funcs[col].to_numpy(dtype=float))
+                    for col in surv_funcs.columns
+                ]).T
+                return pd.DataFrame(S, columns=cols)
+            S = np.vstack([np.asarray(fn(t_grid), dtype=float) for fn in surv_funcs])
+            return pd.DataFrame(S, columns=cols)
+
+        res = super()._predict_y_estimator(X)
+        if not isinstance(res, pd.DataFrame) and res.ndim == 2 and self.times is not None:
+            self.times_ = np.asarray(list(self.times), dtype=float)
+            return pd.DataFrame(res, columns=list(self.times))
+        return res
+
+    def fit(self, X, y=None, sample_weight=None) -> SurvMIDExplainer:
+        """Fit the surrogate MID model to survival probabilities from ``estimator``."""
+        if y is None:
+            if self.verbose >= 1:
+                print(f"[{self.__class__.__name__}] Evaluating survival probabilities from estimator...")
+            y = self._predict_y_estimator(X)
+        if self.link == "auto":
+            self.link = "identity"
+        MIDRegressor.fit(self, X=X, y=y, sample_weight=sample_weight)
+        self.estimator_ = self.estimator
+        return self
 
 
 class MIDImportance:

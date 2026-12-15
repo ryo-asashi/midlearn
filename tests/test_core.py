@@ -584,6 +584,8 @@ class TestMidlearnNative(unittest.TestCase):
         from midlearn.api import BaseEstimator, check_is_fitted
         self.assertIsInstance(ml[0], BaseEstimator)
         self.assertTrue(hasattr(ml[0], "fit"))
+        self.assertIn("is_fitted_", vars(ml[0]))
+        self.assertTrue(ml[0].__sklearn_is_fitted__())
         check_is_fitted(ml[0])
 
         imps = reg.importance()
@@ -609,6 +611,14 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(len(first_line_x), 10)
         self.assertTrue(np.allclose(first_line_x, np.arange(10, dtype=float)))
         self.assertAlmostEqual(float(first_line_y[0]), float(reg.intercept_[0]), places=2)
+
+        # DataFrame y automatically preserves column names as target_names_ in as_midlist()
+        S_df = pd.DataFrame(S, columns=times)
+        reg_df = MIDRegressor(params_main=8, interactions=False).fit(X, S_df)
+        self.assertEqual(reg_df.target_names_, [str(t) for t in times])
+        self.assertEqual(reg_df.as_midlist().keys(), [str(t) for t in times])
+        ax_df_auto = reg_df.plot(style="series", intercept=True)
+        self.assertEqual(len(ax_df_auto[0].figure.axes), 4)  # 2 panels + 2 feature colorbars
 
         # style='series' on MIDConditional: x-axis=models, color=feature values
         ax_cond_ser = ml.conditional("x1", max_obs=30).plot(style="series")
@@ -638,6 +648,50 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(len(ax_cat_series.get_lines()), len(reg_cat._encoder("cat", 1).lvs) + 1)
         self.assertIsNotNone(ax_cat_series.get_legend())
         plt.close("all")
+
+
+    def test_surv_mid_explainer(self):
+        from midlearn import SurvMIDExplainer
+
+        # 1. scikit-survival style: unique_times_ + predict_survival_function -> list of callables
+        class DummySksurv:
+            unique_times_ = np.linspace(0.0, 10.0, 50)
+
+            def predict_survival_function(self, X_in):
+                x1v = X_in["x1"].to_numpy()
+                x2v = X_in["x2"].to_numpy()
+                return [
+                    (lambda t, a=a, b=b: np.exp(-0.08 * np.asarray(t) * np.exp(0.3 * a - 0.3 * (b ** 2))))
+                    for a, b in zip(x1v, x2v)
+                ]
+
+        X_sub = self.X[["x1", "x2"]].iloc[:120].copy()
+        surv_exp = SurvMIDExplainer(DummySksurv(), n_times=8, params_main=6).fit(X_sub)
+        self.assertEqual(surv_exp.n_outputs_, 8)
+        self.assertEqual(len(surv_exp.times_), 8)
+        self.assertGreater(surv_exp.fidelity_score(X_sub), 0.9)
+        ax_s = surv_exp.plot(style="series", intercept=True)
+        self.assertEqual(len(ax_s), 2)
+        plt.close("all")
+
+        # 2. lifelines style: predict_survival_function -> DataFrame(index=times, columns=obs)
+        class DummyLifelines:
+            def predict_survival_function(self, X_in):
+                t_idx = np.linspace(0.0, 5.0, 11)
+                x1v = X_in["x1"].to_numpy()
+                mat = np.column_stack([np.exp(-0.1 * t_idx * np.exp(0.4 * a)) for a in x1v])
+                return pd.DataFrame(mat, index=t_idx)
+
+        ll_exp = SurvMIDExplainer(DummyLifelines(), times=[0, 1, 2, 3, 4], params_main=6).fit(X_sub)
+        self.assertEqual(ll_exp.target_names_, ["0", "1", "2", "3", "4"])
+        self.assertIsInstance(ll_exp.importance(), MIDList)
+
+        # 3. 3-arg predict_fn(est, X, times)
+        fn3 = lambda est, X_in, t_grid: np.column_stack([
+            np.exp(-0.05 * t * np.exp(0.3 * X_in["x1"].to_numpy())) for t in t_grid
+        ])
+        fn_exp = SurvMIDExplainer(object(), times=[1, 2, 3], predict_fn=fn3, params_main=6).fit(X_sub)
+        self.assertEqual(fn_exp.target_names_, ["1", "2", "3"])
 
 
 if __name__ == "__main__":
