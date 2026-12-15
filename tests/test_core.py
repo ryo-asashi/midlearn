@@ -404,5 +404,31 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(len(ax_wf.collections[0].get_segments()), len(brk.breakdown) - 1)
         plt.close("all")
 
+        # 6. heatmap with diverging theme keeps positive values >= 0.5 (middle=0)
+        ax_hm_div = imp.plot(style="heatmap", theme="azurerose")
+        hm_img = ax_hm_div.images[0]
+        self.assertIsInstance(hm_img.norm, TwoSlopeNorm)
+        self.assertEqual(hm_img.norm.vcenter, 0.0)
+        self.assertGreaterEqual(float(np.min(hm_img.norm(hm_img.get_array()))), 0.5 - 1e-6)
+
+        # 7. breakdown legend, solid default connectors, and customizable connectors
+        ax_wf_ai = brk.plot(theme="ai")
+        self.assertIsNotNone(ax_wf_ai.get_legend())
+        ls_arr = ax_wf_ai.collections[0].get_linestyle()
+        self.assertEqual(len(ls_arr), 1)
+        ax_wf_custom = brk.plot(theme="ai", connectors={"linestyle": "--", "color": "#000000"})
+        self.assertIsNotNone(ax_wf_custom.collections[0].get_linestyle()[0][1])
+        ax_wf_noconn = brk.plot(theme="ai", connectors=False)
+        self.assertEqual(len(ax_wf_noconn.collections), 0)
+
+        # 8. Shared _prepare_conditional_data supports style='centered' for both backends
+        from midlearn.plotting import _prepare_conditional_data
+        cond = exp_asym.conditional("x1")
+        obs_c, con_c, pd_c = _prepare_conditional_data(cond, style="centered", reference=0)
+        ref_val = cond.values[0]
+        self.assertTrue(np.allclose(con_c.loc[con_c["x1"] == ref_val, "yhat"].to_numpy(), 0.0))
+        self.assertAlmostEqual(float(pd_c.loc[pd_c["x1"] == ref_val, "yhat"].iloc[0]), 0.0, places=6)
+        plt.close("all")
+
 if __name__ == "__main__":
     unittest.main()

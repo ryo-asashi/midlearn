@@ -528,7 +528,10 @@ def plot_importance(
             i, j = idx_map[a], idx_map[b]
             mat[i, j] = mat[j, i] = float(row["importance"])
         th = _resolve_theme(theme if theme is not None else "grayscale", "sequential")
-        im = ax.imshow(mat, cmap=th.to_cmap(), aspect="auto", **kwargs)
+        hm_kwargs = dict(kwargs)
+        if "norm" not in hm_kwargs and "vmin" not in hm_kwargs and "vmax" not in hm_kwargs:
+            hm_kwargs["norm"] = _make_color_norm(th, mat, vcenter=0.0)
+        im = ax.imshow(mat, cmap=th.to_cmap(), aspect="auto", **hm_kwargs)
         plt.colorbar(im, ax=ax, label="importance")
         ax.set_xticks(range(len(vars_u)))
         ax.set_xticklabels(vars_u, rotation=45, ha="right")
@@ -552,18 +555,12 @@ def plot_importance(
     return ax
 
 
-def plot_breakdown(
+def _prepare_breakdown_data(
     breakdown: MIDBreakdown,
-    style: Literal["waterfall", "barplot"] = "waterfall",
-    theme: str | ct.colortheme | None = None,
     terms: list[str] | None = None,
     max_nterms: int | None = 15,
     others: str = "others",
-    ax=None,
-    **kwargs,
-):
-    """Plot Prediction Breakdowns."""
-    style = utils.match_arg(style, ["waterfall", "barplot"])
+) -> pd.DataFrame:
     brk_df = breakdown.breakdown.copy()
     others_val = 0.0
     use_others = False
@@ -579,7 +576,25 @@ def plot_breakdown(
         use_others = True
     if use_others:
         brk_df = pd.concat([brk_df, pd.DataFrame({"term": [others], "mid": [others_val]})], ignore_index=True)
+    return brk_df
 
+
+def plot_breakdown(
+    breakdown: MIDBreakdown,
+    style: Literal["waterfall", "barplot"] = "waterfall",
+    theme: str | ct.colortheme | None = None,
+    terms: list[str] | None = None,
+    max_nterms: int | None = 15,
+    others: str = "others",
+    connectors: bool | dict = True,
+    ax=None,
+    **kwargs,
+):
+    """Plot Prediction Breakdowns."""
+    from matplotlib.patches import Patch
+
+    style = utils.match_arg(style, ["waterfall", "barplot"])
+    brk_df = _prepare_breakdown_data(breakdown, terms=terms, max_nterms=max_nterms, others=others)
     df_plot = brk_df.iloc[::-1].reset_index(drop=True)
     th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
     pos_col, neg_col = th.palette(2)
@@ -593,14 +608,15 @@ def plot_breakdown(
         widths = brk_df["mid"].to_numpy()[::-1]
         y_pos = np.arange(len(df_plot))
         ax.axvline(intercept, color="#666666", linestyle="--", linewidth=0.9)
-        if len(y_pos) > 1:
+        if connectors and len(y_pos) > 1:
+            conn_kw = {"color": "#666666", "linestyle": "-", "linewidth": 0.9}
+            if isinstance(connectors, dict):
+                conn_kw.update(connectors)
             ax.vlines(
                 cs[1:-1][::-1],
                 y_pos[:-1] + 0.325,
                 y_pos[1:] - 0.325,
-                color="#808080",
-                linestyle=":",
-                linewidth=0.9,
+                **conn_kw,
             )
         ax.barh(y_pos, widths, left=starts, color=colors, height=0.65, **kwargs)
         ax.set_yticks(y_pos)
@@ -610,20 +626,24 @@ def plot_breakdown(
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.barh(df_plot["term"], df_plot["mid"], color=colors, **kwargs)
         ax.set_xlabel("effect")
+
+    legend_handles = []
+    if (df_plot["mid"] >= 0).any():
+        legend_handles.append(Patch(facecolor=pos_col, label="positive"))
+    if (df_plot["mid"] < 0).any():
+        legend_handles.append(Patch(facecolor=neg_col, label="negative"))
+    if legend_handles:
+        ax.legend(handles=legend_handles, frameon=False)
+    ax.margins(x=0.08)
     return ax
 
 
-def plot_conditional(
+def _prepare_conditional_data(
     conditional: MIDConditional,
     style: Literal["ice", "centered"] = "ice",
-    theme: str | ct.colortheme | None = None,
     reference: int = 0,
-    points: bool = True,
     sample: list[Any] | None = None,
-    ax=None,
-    **kwargs,
-):
-    """Plot Conditional Expectations."""
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     style = utils.match_arg(style, ["ice", "centered"])
     variable = conditional.variable
     obs_df = conditional.observed.copy()
@@ -644,12 +664,32 @@ def plot_conditional(
         obs_df = obs_df[obs_df[".id"].isin(sample)]
         con_df = con_df[con_df[".id"].isin(sample)]
 
+    pd_curve = con_df.groupby(variable, as_index=False)[yvar].mean()
+    return obs_df, con_df, pd_curve
+
+
+def plot_conditional(
+    conditional: MIDConditional,
+    style: Literal["ice", "centered"] = "ice",
+    theme: str | ct.colortheme | None = None,
+    reference: int = 0,
+    points: bool = True,
+    sample: list[Any] | None = None,
+    ax=None,
+    **kwargs,
+):
+    """Plot Conditional Expectations."""
+    variable = conditional.variable
+    yvar = "yhat"
+    obs_df, con_df, pd_curve = _prepare_conditional_data(
+        conditional, style=style, reference=reference, sample=sample
+    )
+
     ax = _get_ax(ax)
     alpha = kwargs.pop("alpha", 0.35)
     color = kwargs.pop("color", "#2B5C8F")
     for _, grp in con_df.groupby(".id", sort=False):
         ax.plot(grp[variable], grp[yvar], color=color, alpha=alpha, linewidth=1.0, **kwargs)
-    pd_curve = con_df.groupby(variable, as_index=False)[yvar].mean()
     ax.plot(pd_curve[variable], pd_curve[yvar], color="#D64550", linewidth=2.2, label="mean (PDP)")
     if points:
         ax.scatter(obs_df[variable], obs_df[yvar], color="#1A1A1A", s=12, alpha=0.55)
@@ -1025,18 +1065,33 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
     )
 
 
-def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "barplot"] = "waterfall", theme=None, **kwargs):
+def plotnine_breakdown(
+    breakdown: MIDBreakdown,
+    style: Literal["waterfall", "barplot"] = "waterfall",
+    theme=None,
+    terms: list[str] | None = None,
+    max_nterms: int | None = 15,
+    others: str = "others",
+    connectors: bool | dict = True,
+    **kwargs,
+):
     """Plot Prediction Breakdowns using plotnine."""
     _require_plotnine()
     style = utils.match_arg(style, ["waterfall", "barplot"])
-    brk_df = breakdown.breakdown.copy()
+    brk_df = _prepare_breakdown_data(breakdown, terms=terms, max_nterms=max_nterms, others=others)
+    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+    pos_col, neg_col = th.palette(2)
     if style == "barplot":
         brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
+        brk_df["sign"] = np.where(brk_df["mid"] >= 0, "positive", "negative")
         return (
-            p9.ggplot(brk_df, p9.aes(x="term", y="mid"))
+            p9.ggplot(brk_df, p9.aes(x="term", y="mid", fill="sign"))
+            + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
             + _safe_geom(p9.geom_col, **kwargs)
+            + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
+            + p9.scale_y_continuous(expand=(0.08, 0))
             + p9.coord_flip()
-            + p9.labs(x="", y="effect")
+            + p9.labs(x="", y="effect", fill="")
         )
     intercept = breakdown.intercept
     cs = np.cumsum(np.r_[intercept, brk_df["mid"].to_numpy()])
@@ -1046,46 +1101,61 @@ def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "bar
     y_pos = np.arange(1, len(df_wf) + 1, dtype=float)
     df_wf["ymin"] = y_pos - 0.35
     df_wf["ymax"] = y_pos + 0.35
-    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
-    pos_col, neg_col = th.palette(2)
     df_wf["sign"] = np.where(df_wf["mid"] >= 0, "positive", "negative")
     p = (
         p9.ggplot(df_wf)
         + _safe_geom(p9.geom_vline, xintercept=intercept, linetype="dashed", color="#666666")
     )
-    if len(y_pos) > 1:
+    if connectors and len(y_pos) > 1:
         conn_df = pd.DataFrame({
             "x": cs[1:-1][::-1],
             "y1": y_pos[:-1] + 0.35,
             "y2": y_pos[1:] - 0.35,
         })
+        conn_kw = {"linetype": "solid", "color": "#666666", "size": 0.6}
+        if isinstance(connectors, dict):
+            conn_kw.update(connectors)
         p = p + _safe_geom(
             p9.geom_segment,
             p9.aes(x="x", xend="x", y="y1", yend="y2"),
             data=conn_df,
-            linetype="dotted",
-            color="#808080",
+            **conn_kw,
         )
     return (
         p
         + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="sign"), **kwargs)
         + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
+        + p9.scale_x_continuous(expand=(0.08, 0))
         + p9.scale_y_continuous(breaks=y_pos.tolist(), labels=df_wf["term"].tolist())
         + p9.labs(x="yhat (link)", y="", fill="")
     )
 
 
-def plotnine_conditional(conditional: MIDConditional, **kwargs):
+def plotnine_conditional(
+    conditional: MIDConditional,
+    style: Literal["ice", "centered"] = "ice",
+    theme: str | ct.colortheme | None = None,
+    reference: int = 0,
+    points: bool = True,
+    sample: list[Any] | None = None,
+    **kwargs,
+):
     """Plot Conditional Expectations using plotnine."""
     _require_plotnine()
     var = conditional.variable
-    pd_curve = conditional.conditional.groupby(var, as_index=False)["yhat"].mean()
-    return (
-        p9.ggplot(conditional.conditional, p9.aes(x=var, y="yhat", group=".id"))
-        + _safe_geom(p9.geom_line, color="#2B5C8F", alpha=0.25, **kwargs)
-        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat", group=1), data=pd_curve, color="#D64550", size=1.1)
-        + p9.labs(x=var, y="yhat")
+    obs_df, con_df, pd_curve = _prepare_conditional_data(
+        conditional, style=style, reference=reference, sample=sample
     )
+    alpha = kwargs.pop("alpha", 0.35)
+    color = kwargs.pop("color", "#2B5C8F")
+    p = (
+        p9.ggplot(con_df, p9.aes(x=var, y="yhat", group=".id"))
+        + _safe_geom(p9.geom_line, color=color, alpha=alpha, **kwargs)
+        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat"), data=pd_curve, inherit_aes=False, color="#D64550", size=1.1)
+    )
+    if points:
+        p = p + _safe_geom(p9.geom_point, p9.aes(x=var, y="yhat"), data=obs_df, inherit_aes=False, color="#1A1A1A", size=1.2, alpha=0.55)
+    return p + p9.labs(x=var, y="yhat")
 
 
 def plotnine_sensitivity(sensitivity: MIDSensitivity, theme=None, **kwargs):
