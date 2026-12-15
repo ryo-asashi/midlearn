@@ -59,6 +59,13 @@ from ._core import (
 from .options import get_option
 
 
+def _safe_is_classifier(estimator: Any) -> bool:
+    try:
+        return bool(is_classifier(estimator))
+    except (AttributeError, TypeError):
+        return getattr(estimator, "_estimator_type", None) == "classifier"
+
+
 def _to_dataframe(X, feature_names: list[str] | None = None) -> pd.DataFrame:
     if isinstance(X, pd.DataFrame):
         return X.copy()
@@ -973,7 +980,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         self.estimator = estimator
         self.target_classes = target_classes
         self.predict_fn = predict_fn
-        if not callable(estimator) and not is_classifier(estimator) and target_classes is not None:
+        if target_classes is not None and not callable(estimator) and not _safe_is_classifier(estimator):
             warnings.warn(
                 "'target_classes' is specified but will be ignored because the estimator is not a classifier.",
                 UserWarning,
@@ -1013,7 +1020,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         if callable(self.estimator) and not hasattr(self.estimator, "predict") and not hasattr(self.estimator, "predict_proba") and not hasattr(self.estimator, "predict_survival_function"):
             res = self.estimator(X)
             return res if isinstance(res, pd.DataFrame) else np.asarray(res, dtype=float)
-        if is_classifier(self.estimator):
+        if _safe_is_classifier(self.estimator):
             if not hasattr(self.estimator, "predict_proba"):
                 raise TypeError("The provided estimator must have a 'predict_proba' method.")
             probas = self.estimator.predict_proba(X)
@@ -1038,7 +1045,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
                 print(f"[{self.__class__.__name__}] Generating target predictions from estimator...")
             y = self._predict_y_estimator(X)
         if self.link == "auto":
-            self.link = "logit" if (is_classifier(self.estimator) and self.predict_fn is None) else "identity"
+            self.link = "logit" if (_safe_is_classifier(self.estimator) and self.predict_fn is None) else "identity"
         super().fit(X=X, y=y, sample_weight=sample_weight)
         self.estimator_ = self.estimator
         return self
