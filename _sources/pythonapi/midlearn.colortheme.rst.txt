@@ -22,4 +22,10 @@
 
    
    
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~colortheme.na_color
+   
    
