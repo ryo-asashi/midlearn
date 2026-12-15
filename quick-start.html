@@ -50,7 +50,7 @@
 <li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Quick Start</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#fit-a-surrogate-mid-explainer">1. Fit a Surrogate MID Explainer</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#term-importance-hofd-sensitivity-indices">2. Term Importance &amp; HOFD Sensitivity Indices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#term-importance-sensitivity-indices">2. Term Importance &amp; Sensitivity Indices</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#main-effects-2d-heatmap-3d-surface-persp">3. Main Effects, 2D Heatmap &amp; 3D Surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#local-breakdowns-conditional-expectations-midlist">4. Local Breakdowns, Conditional Expectations &amp; <code class="docutils literal notranslate"><span class="pre">MIDList</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="#optional-plotnine-shap-integrations">5. Optional <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">shap</span></code> Integrations</a></li>
@@ -115,14 +115,14 @@
         <span class="o">+</span> <span class="n">seg_eff</span>
     <span class="p">)</span>
 
-<span class="n">X_train</span><span class="p">,</span> <span class="n">X_test</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="mi">300</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">300</span><span class="p">:]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">X_train</span><span class="p">,</span> <span class="n">X_test</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="mi">1600</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">1600</span><span class="p">:]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 <span class="n">y_test</span> <span class="o">=</span> <span class="n">blackbox_model</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Train shape: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, Test shape: </span><span class="si">{</span><span class="n">X_test</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Train shape: (300, 4), Test shape: (1700, 4)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Train shape: (1600, 4), Test shape: (400, 4)
 </pre></div>
 </div>
 </div>
@@ -146,35 +146,35 @@
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MIDRegressor(link='identity', terms=10 [main=4, inter=6])
-  Uninterpreted ratio: 0.0000
-  Intercept: 0.4178
+  Uninterpreted ratio: 0.0005
+  Intercept: 0.396
   Top terms (RMSE importance):
-    x1: 1.251
-    x1:x2: 1.051
-    x2: 0.7006
-    segment: 0.4505
-    x3: 0.2846
-Test Fidelity R2: 0.9563
+    x1: 1.268
+    x1:x2: 1.112
+    x2: 0.7578
+    segment: 0.441
+    x3: 0.3141
+Test Fidelity R2: 0.9989
 </pre></div>
 </div>
 </div>
 </div>
 </section>
-<section id="term-importance-hofd-sensitivity-indices">
-<h2>2. Term Importance &amp; HOFD Sensitivity Indices<a class="headerlink" href="#term-importance-hofd-sensitivity-indices" title="Link to this heading"></a></h2>
-<p>Compare global term importance (<code class="docutils literal notranslate"><span class="pre">MIDImportance</span></code>) and HOFD generalized sensitivity indices ($S_A = SU_A + SC_A$) via <code class="docutils literal notranslate"><span class="pre">MIDSensitivity</span></code>.</p>
+<section id="term-importance-sensitivity-indices">
+<h2>2. Term Importance &amp; Sensitivity Indices<a class="headerlink" href="#term-importance-sensitivity-indices" title="Link to this heading"></a></h2>
+<p>Compare global term importance (<code class="docutils literal notranslate"><span class="pre">MIDImportance</span></code>) and HOFD generalized sensitivity indices ($S_J = S^\text{structural}_J + S^\text{correlative}_J$) via <code class="docutils literal notranslate"><span class="pre">MIDSensitivity</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">importance</span><span class="p">()</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"neon"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"term"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">explainer</span><span class="o">.</span><span class="n">importance</span><span class="p">()</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="n">explainer</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"term"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"highlight?which=2"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/ed9a5fb78510ac9a70f008a701c9a4cb7ef742552b9d696b4c508bb4339a2e29.png" src="_images/ed9a5fb78510ac9a70f008a701c9a4cb7ef742552b9d696b4c508bb4339a2e29.png" />
+<img alt="_images/a79577466566e882f4b5e56d4497a172167c527e1cff0a051497a90ff4ce3e07.png" src="_images/a79577466566e882f4b5e56d4497a172167c527e1cff0a051497a90ff4ce3e07.png" />
 </div>
 </div>
 </section>
@@ -191,7 +191,7 @@ Test Fidelity R2: 0.9563
 <span class="n">explainer</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"x1:x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"azurerose"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax2</span><span class="p">)</span>
 
 <span class="n">ax3</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"3d"</span><span class="p">)</span>
-<span class="n">midlearn</span><span class="o">.</span><span class="n">persp</span><span class="p">(</span><span class="n">explainer</span><span class="p">,</span> <span class="s2">"x1:x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"azurerose"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax3</span><span class="p">)</span>
+<span class="n">explainer</span><span class="o">.</span><span class="n">persp</span><span class="p">(</span><span class="s2">"x1:x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"azurerose"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax3</span><span class="p">)</span>
 
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
@@ -199,7 +199,7 @@ Test Fidelity R2: 0.9563
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/cb472d9c835957b6b5ac81911bef33c45c2ddf06a6b3832a6bab9cdd0b16c737.png" src="_images/cb472d9c835957b6b5ac81911bef33c45c2ddf06a6b3832a6bab9cdd0b16c737.png" />
+<img alt="_images/205c26ef7f68fbc41e261bf91d432a00de5d842801e1df37018680a590af6c2c.png" src="_images/205c26ef7f68fbc41e261bf91d432a00de5d842801e1df37018680a590af6c2c.png" />
 </div>
 </div>
 </section>
@@ -209,7 +209,7 @@ Test Fidelity R2: 0.9563
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">breakdown</span><span class="p">(</span><span class="n">X_test</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="n">explainer</span><span class="o">.</span><span class="n">breakdown</span><span class="p">(</span><span class="n">X_test</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">legend</span><span class="o">=</span><span class="s1">'bottomleft'</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 <span class="n">explainer</span><span class="o">.</span><span class="n">conditional</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">X_test</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 
 <span class="n">explainer_lin</span> <span class="o">=</span> <span class="n">midlearn</span><span class="o">.</span><span class="n">MIDExplainer</span><span class="p">(</span>
@@ -228,7 +228,7 @@ Test Fidelity R2: 0.9563
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/150f82366209727179a68c532c4b8ff7a4e3bddd4cd05da0a6c71627933873e3.png" src="_images/150f82366209727179a68c532c4b8ff7a4e3bddd4cd05da0a6c71627933873e3.png" />
+<img alt="_images/dadb90a952bb34800aff8fc2dc415df45cb2e97ff05cd27fa67482f7302e277f.png" src="_images/dadb90a952bb34800aff8fc2dc415df45cb2e97ff05cd27fa67482f7302e277f.png" />
 </div>
 </div>
 </section>
