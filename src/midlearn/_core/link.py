@@ -9,6 +9,23 @@ from scipy import special
 
 @dataclass(frozen=True)
 class LinkFunction:
+    """Extended Parametric Link Function.
+
+    Encapsulates a forward link transformation (response scale to working
+    linear-predictor scale) and its inverse transformation.
+
+    Parameters
+    ----------
+    name : str
+        Human-readable name of the link function (e.g., ``'identity'``,
+        ``'logit'``, ``'log'``).
+    forward : callable
+        Function mapping response values ``y`` to working scale ``eta``.
+    inverse : callable
+        Function mapping working linear-predictor values ``eta`` back to
+        the response scale.
+    """
+
     name: str
     forward: Callable[[np.ndarray], np.ndarray]
     inverse: Callable[[np.ndarray], np.ndarray]

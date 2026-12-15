@@ -232,9 +232,17 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertTrue(all(len(c) == 9 for c in pal))  # #RRGGBBAA
         self.assertIsNotNone(t1.to_cmap())
 
-        t2 = colortheme("highlight?which=1,3")
-        self.assertEqual(t2.palette(4)[0].upper(), "#D64550")
-        self.assertEqual(t2.palette(4)[1].upper(), "#BFBFBF")
+        t2 = colortheme("ukiyoe?palette.highlight=1,3")
+        self.assertEqual(t2.palette(4)[0].upper(), "#1D3557")
+        self.assertEqual(t2.palette(4)[1].upper(), "#7F7F7F")
+        self.assertEqual(t2.palette(4)[2].upper(), "#C85A32")
+
+        t_cmap_c = colortheme(plt.cm.viridis)
+        self.assertEqual(t_cmap_c.theme_type, "sequential")
+        self.assertEqual(len(t_cmap_c.palette(5)), 5)
+        t_cmap_d = colortheme(plt.cm.tab10)
+        self.assertEqual(t_cmap_d.theme_type, "qualitative")
+        self.assertEqual(len(t_cmap_d.palette(4)), 4)
 
         t3 = colortheme("neon")
         self.assertEqual(t3.theme_type, "sequential")
@@ -474,6 +482,91 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertIsInstance(corr_img.norm, TwoSlopeNorm)
         self.assertEqual((corr_img.norm.vmin, corr_img.norm.vcenter, corr_img.norm.vmax), (-1.0, 0.0, 1.0))
         plt.close("all")
+
+    def test_multioutput_as_midlist_and_auto_dispatch(self):
+        Y2 = np.column_stack([self.y, -1.5 * self.y + 0.5])
+        reg = MIDRegressor(params_main=8, interactions=False).fit(self.X, Y2)
+        self.assertEqual(reg.n_outputs_, 2)
+
+        # as_midlist() returns MIDList of _MIDTargetView
+        ml = reg.as_midlist(labels=["y1", "y2"])
+        self.assertIsInstance(ml, MIDList)
+        self.assertEqual(ml.keys(), ["y1", "y2"])
+        self.assertEqual(ml[0].n_outputs_, 1)
+        self.assertAlmostEqual(ml[0].intercept_, float(reg.intercept_[0]))
+        self.assertAlmostEqual(ml[1].intercept_, float(reg.intercept_[1]))
+        self.assertTrue(np.allclose(ml[0].predict(self.X), reg.predict(self.X)[:, 0]))
+        self.assertTrue(np.allclose(ml[1].predict(self.X), reg.predict(self.X)[:, 1]))
+        self.assertIn("target=0", ml[0].summary())
+
+        # Auto-dispatch when target is None
+        imps = reg.importance()
+        self.assertIsInstance(imps, MIDList)
+        self.assertEqual(len(imps), 2)
+        self.assertIsInstance(imps[0], MIDImportance)
+
+        brks = reg.breakdown(rows=0)
+        self.assertIsInstance(brks, MIDList)
+        self.assertEqual(len(brks), 2)
+        self.assertIsInstance(brks[0], MIDBreakdown)
+
+        cons = reg.conditional("x1", max_obs=30)
+        self.assertIsInstance(cons, MIDList)
+        self.assertEqual(len(cons), 2)
+        self.assertIsInstance(cons[0], MIDConditional)
+
+        sens = reg.sensitivity()
+        self.assertIsInstance(sens, MIDList)
+        self.assertEqual(len(sens), 2)
+        self.assertIsInstance(sens[0], MIDSensitivity)
+
+        # Explicit target returns single-target object
+        imp1 = reg.importance(target=1)
+        self.assertIsInstance(imp1, MIDImportance)
+        brk1 = reg.breakdown(rows=0, target=1)
+        self.assertIsInstance(brk1, MIDBreakdown)
+        brk1_compat = MIDBreakdown(reg, rows=2, target=1)
+        self.assertIsInstance(brk1_compat, MIDBreakdown)
+        brk1_row_kw = MIDBreakdown(reg, row=2, target=1)
+        self.assertTrue(np.allclose(brk1_compat.breakdown["mid"], brk1_row_kw.breakdown["mid"]))
+
+        # Plotting auto-dispatched MIDLists & model MIDList
+        ax_m = reg.plot()
+        ax_i = imps.plot()
+        ax_b = brks.plot()
+        ax_c = cons.plot()
+        ax_s = sens.plot()
+        for a in (ax_m, ax_i, ax_b, ax_c, ax_s):
+            self.assertIsNotNone(a)
+        plt.close("all")
+
+    def test_explainer_predict_fn_and_docstrings(self):
+        # 1-arg predict_fn returning 2D multi-output
+        class DummyModel:
+            pass
+
+        fn_1arg = lambda df: np.column_stack([df["x1"].to_numpy(), 2.0 * df["x2"].to_numpy()])
+        exp = MIDExplainer(DummyModel(), predict_fn=fn_1arg, params_main=6).fit(self.X[["x1", "x2"]])
+        self.assertEqual(exp.n_outputs_, 2)
+        self.assertIsInstance(exp.importance(), MIDList)
+
+        # 2-arg predict_fn
+        fn_2arg = lambda est, df: df["x1"].to_numpy() + df["x2"].to_numpy()
+        exp1 = MIDExplainer(DummyModel(), predict_fn=fn_2arg, params_main=6).fit(self.X[["x1", "x2"]])
+        self.assertEqual(exp1.n_outputs_, 1)
+        self.assertGreater(exp1.fidelity_score(self.X[["x1", "x2"]]), 0.95)
+
+        # Verify docstrings exist on all public API items
+        from midlearn import MIDShapley, plot_shapley, plot_effect, plot_importance, plot_breakdown, plot_conditional, plot_sensitivity, plot_midlist, reset_options
+        for obj in (
+            MIDRegressor, MIDExplainer, MIDImportance, MIDBreakdown, MIDConditional,
+            MIDSensitivity, MIDList, MIDShapley, plot_effect, persp, plot_importance,
+            plot_breakdown, plot_conditional, plot_sensitivity, plot_midlist, plot_shapley,
+            LinkFunction, NumericEncoder, FactorEncoder, make_encoder,
+            get_option, set_option, reset_options, config_context,
+        ):
+            self.assertTrue(bool(obj.__doc__ and len(obj.__doc__.strip()) > 20), f"Missing docstring on {obj}")
+
 
 if __name__ == "__main__":
     unittest.main()

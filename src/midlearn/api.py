@@ -581,28 +581,74 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         check_is_fitted(self)
         return self.ratio_
 
-    def importance(self, data: pd.DataFrame | None = None, **kwargs) -> MIDImportance:
-        """Compute term or variable importance (:class:`MIDImportance`)."""
-        return MIDImportance(estimator=self, data=data, **kwargs)
+    def as_midlist(self, labels: list[str] | None = None) -> MIDList:
+        """Convert a fitted (single- or multi-output) model into a :class:`MIDList` of target views.
 
-    def breakdown(self, data: pd.DataFrame | None = None, rows: int | list[int] | np.ndarray = 0, **kwargs) -> MIDBreakdown | MIDList:
+        Parameters
+        ----------
+        labels : list of str or None, default=None
+            Optional labels for each target output. Defaults to
+            ``['target_0', 'target_1', ...]``.
+
+        Returns
+        -------
+        MIDList
+            Collection of single-target :class:`_MIDTargetView` objects.
+        """
+        check_is_fitted(self)
+        if labels is None:
+            labels = [f"target_{j}" for j in range(self.n_outputs_)]
+        return MIDList([_MIDTargetView(self, j) for j in range(self.n_outputs_)], labels=labels)
+
+    def importance(
+        self, data: pd.DataFrame | None = None, target: int | None = None, **kwargs
+    ) -> MIDImportance | MIDList:
+        """Compute term or variable importance (:class:`MIDImportance` or :class:`MIDList`)."""
+        check_is_fitted(self)
+        if self.n_outputs_ > 1 and target is None:
+            return self.as_midlist().importance(data=data, **kwargs)
+        t_idx = 0 if target is None else int(target)
+        return MIDImportance(estimator=self, data=data, target=t_idx, **kwargs)
+
+    def breakdown(
+        self,
+        data: pd.DataFrame | None = None,
+        rows: int | list[int] | np.ndarray = 0,
+        target: int | None = None,
+        **kwargs,
+    ) -> MIDBreakdown | MIDList:
         """Compute local prediction breakdown(s) (:class:`MIDBreakdown` or :class:`MIDList`)."""
+        check_is_fitted(self)
         if "row" in kwargs:
             rows = kwargs.pop("row")
+        if self.n_outputs_ > 1 and target is None:
+            return self.as_midlist().breakdown(data=data, rows=rows, **kwargs)
+        t_idx = 0 if target is None else int(target)
         if isinstance(rows, (int, np.integer)):
-            return MIDBreakdown(estimator=self, data=data, row=int(rows), **kwargs)
+            return MIDBreakdown(estimator=self, data=data, rows=int(rows), target=t_idx, **kwargs)
         by = kwargs.pop("by", "term")
-        target = kwargs.pop("target", 0)
-        items = [MIDBreakdown(estimator=self, data=data, row=int(r), by=by, target=target) for r in rows]
+        items = [MIDBreakdown(estimator=self, data=data, rows=int(r), by=by, target=t_idx) for r in rows]
         return MIDList(items, labels=[f"row_{r}" for r in rows])
 
-    def conditional(self, variable: str, **kwargs) -> MIDConditional:
-        """Compute Individual Conditional Expectations (:class:`MIDConditional`)."""
-        return MIDConditional(estimator=self, variable=variable, **kwargs)
+    def conditional(
+        self, variable: str, target: int | None = None, **kwargs
+    ) -> MIDConditional | MIDList:
+        """Compute Individual Conditional Expectations (:class:`MIDConditional` or :class:`MIDList`)."""
+        check_is_fitted(self)
+        if self.n_outputs_ > 1 and target is None:
+            return self.as_midlist().conditional(variable=variable, **kwargs)
+        t_idx = 0 if target is None else int(target)
+        return MIDConditional(estimator=self, variable=variable, target=t_idx, **kwargs)
 
-    def sensitivity(self, data: pd.DataFrame | None = None, **kwargs) -> MIDSensitivity:
-        """Compute HOFD generalized sensitivity indices (:class:`MIDSensitivity`)."""
-        return MIDSensitivity(estimator=self, data=data, **kwargs)
+    def sensitivity(
+        self, data: pd.DataFrame | None = None, target: int | None = None, **kwargs
+    ) -> MIDSensitivity | MIDList:
+        """Compute HOFD generalized sensitivity indices (:class:`MIDSensitivity` or :class:`MIDList`)."""
+        check_is_fitted(self)
+        if self.n_outputs_ > 1 and target is None:
+            return self.as_midlist().sensitivity(data=data, **kwargs)
+        t_idx = 0 if target is None else int(target)
+        return MIDSensitivity(estimator=self, data=data, target=t_idx, **kwargs)
 
     def shapley(self, data: pd.DataFrame):
         """Compute MID-derived Shapley values (:class:`MIDShapley`)."""
@@ -613,11 +659,15 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self,
         terms: str | list[str] | None = None,
         limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        target: int | None = None,
         **kwargs,
     ):
         """Plot MID component functions with Matplotlib."""
+        check_is_fitted(self)
+        if self.n_outputs_ > 1 and target is None:
+            return self.as_midlist().plot(terms=terms, limits=limits, **kwargs)
         from . import plotting
-        return plotting.plot_effect(self, terms=terms, limits=limits, **kwargs)
+        return plotting.plot_effect(self, terms=terms, limits=limits, target=target, **kwargs)
 
     def persp(
         self,
@@ -633,11 +683,240 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self,
         terms: str | list[str] | None = None,
         limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        target: int | None = None,
         **kwargs,
     ):
         """Plot MID component functions with plotnine."""
+        check_is_fitted(self)
+        if self.n_outputs_ > 1 and target is None:
+            return self.as_midlist().plotnine(terms=terms, limits=limits, **kwargs)
+        from . import plotting
+        return plotting.plotnine_effect(self, terms=terms, limits=limits, target=target, **kwargs)
+
+
+class _MIDTargetView:
+    """Lightweight single-target view of a fitted (multi-output) MIDRegressor."""
+
+    def __init__(self, base: MIDRegressor, target: int):
+        check_is_fitted(base)
+        if target < 0 or target >= base.n_outputs_:
+            raise IndexError(f"target={target} out of range for n_outputs_={base.n_outputs_}.")
+        self._base = base
+        self._target = int(target)
+
+    @property
+    def is_fitted_(self) -> bool:
+        return getattr(self._base, "is_fitted_", True)
+
+    @property
+    def n_outputs_(self) -> int:
+        return 1
+
+    @property
+    def link_(self):
+        return self._base.link_
+
+    @property
+    def feature_names_in_(self) -> list[str]:
+        return self._base.feature_names_in_
+
+    @property
+    def n_features_in_(self) -> int:
+        return self._base.n_features_in_
+
+    @property
+    def main_encoders_(self):
+        return self._base.main_encoders_
+
+    @property
+    def inter_encoders_(self):
+        return self._base.inter_encoders_
+
+    @property
+    def terms_(self) -> list[str]:
+        return self._base.terms_
+
+    @property
+    def _train_X_(self) -> pd.DataFrame:
+        return self._base._train_X_
+
+    @property
+    def weights_(self) -> np.ndarray:
+        return self._base.weights_
+
+    @property
+    def weights(self) -> np.ndarray:
+        return self._base.weights_
+
+    @property
+    def intercept_(self) -> float:
+        if self._base.n_outputs_ == 1:
+            return float(self._base.intercept_)
+        return float(self._base.intercept_[self._target])
+
+    @property
+    def intercept(self) -> float:
+        return self.intercept_
+
+    @property
+    def coefs_(self) -> dict[str, np.ndarray]:
+        out = {}
+        for t, c in self._base.coefs_.items():
+            out[t] = c[:, self._target].copy() if c.ndim == 2 else c.copy()
+        return out
+
+    @property
+    def ratio_(self):
+        r = self._base.ratio_
+        if isinstance(r, dict):
+            return {
+                k: (float(v[self._target]) if isinstance(v, np.ndarray) and v.ndim >= 1 else v)
+                for k, v in r.items()
+            }
+        if isinstance(r, np.ndarray) and r.ndim >= 1:
+            return float(r[self._target])
+        return r
+
+    @property
+    def ratio(self):
+        return self.ratio_
+
+    def _validate_X(self, X) -> pd.DataFrame:
+        return self._base._validate_X(X)
+
+    def _reframe(self, data: pd.DataFrame) -> pd.DataFrame:
+        return self._base._reframe(data)
+
+    def _encoder(self, tag: str, order: int = 1) -> NumericEncoder | FactorEncoder:
+        return self._base._encoder(tag, order=order)
+
+    def _canonical_term(self, term: str) -> str:
+        return self._base._canonical_term(term)
+
+    def _expand_terms_spec(self, terms) -> list[str]:
+        return self._base._expand_terms_spec(terms)
+
+    def terms(self, main_effects: bool = True, interactions: bool = True) -> list[str]:
+        return self._base.terms(main_effects=main_effects, interactions=interactions)
+
+    def _effect(self, term: str, x, y=None, target: int | None = None) -> np.ndarray:
+        return self._base._effect(term, x, y=y, target=self._target)
+
+    def _predict_internal(
+        self,
+        X,
+        output_type: Literal["response", "link", "terms"] = "response",
+        terms: str | list[str] | None = None,
+        target: int | None = None,
+    ) -> np.ndarray:
+        return self._base._predict_internal(
+            X, output_type=output_type, terms=terms, target=self._target
+        )
+
+    def predict(
+        self,
+        X,
+        output_type: Literal["response", "link", "terms"] = "response",
+        terms: str | list[str] | None = None,
+    ) -> np.ndarray:
+        return self._predict_internal(X, output_type=output_type, terms=terms)
+
+    def predict_terms(self, X, terms: str | list[str] | None = None) -> np.ndarray:
+        return self._predict_internal(X, output_type="terms", terms=terms)
+
+    def coef(self, terms: str | list[str] | None = None) -> dict[str, np.ndarray] | np.ndarray:
+        if terms is None:
+            return self.coefs_
+        if isinstance(terms, str) and "*" not in terms and "+" not in terms:
+            return self.coefs_[self._canonical_term(terms)].copy()
+        expanded = self._expand_terms_spec(terms)
+        return {t: self.coefs_[self._canonical_term(t)].copy() for t in expanded}
+
+    def subset(self, terms: str | list[str]) -> _MIDTargetView:
+        return _MIDTargetView(self._base.subset(terms), self._target)
+
+    def main_effects(self, terms: str | list[str] | None = None) -> pd.DataFrame | dict[str, pd.DataFrame]:
+        return self._base.main_effects(terms=terms, target=self._target)
+
+    def interaction_effects(self, terms: str | list[str] | None = None) -> pd.DataFrame | dict[str, pd.DataFrame]:
+        return self._base.interaction_effects(terms=terms, target=self._target)
+
+    def importance(self, data: pd.DataFrame | None = None, **kwargs) -> MIDImportance:
+        kwargs.pop("target", None)
+        return MIDImportance(estimator=self, data=data, target=0, **kwargs)
+
+    def breakdown(
+        self,
+        data: pd.DataFrame | None = None,
+        rows: int | list[int] | np.ndarray = 0,
+        **kwargs,
+    ) -> MIDBreakdown | MIDList:
+        kwargs.pop("target", None)
+        if "row" in kwargs:
+            rows = kwargs.pop("row")
+        if isinstance(rows, (int, np.integer)):
+            return MIDBreakdown(estimator=self, data=data, rows=int(rows), target=0, **kwargs)
+        by = kwargs.pop("by", "term")
+        items = [MIDBreakdown(estimator=self, data=data, rows=int(r), by=by, target=0) for r in rows]
+        return MIDList(items, labels=[f"row_{r}" for r in rows])
+
+    def conditional(self, variable: str, **kwargs) -> MIDConditional:
+        kwargs.pop("target", None)
+        return MIDConditional(estimator=self, variable=variable, target=0, **kwargs)
+
+    def sensitivity(self, data: pd.DataFrame | None = None, **kwargs) -> MIDSensitivity:
+        kwargs.pop("target", None)
+        return MIDSensitivity(estimator=self, data=data, target=0, **kwargs)
+
+    def shapley(self, data: pd.DataFrame):
+        from . import shapley
+        return shapley.MIDShapley(estimator=self, data=data)
+
+    def summary(self, max_terms: int = 10) -> str:
+        n_main = len(self.terms(main_effects=True, interactions=False))
+        n_inter = len(self.terms(main_effects=False, interactions=True))
+        r = self.ratio_
+        ratio_str = f"{r:.4f}" if isinstance(r, float) else f"working={r['working']:.4f}, response={r['response']:.4f}"
+        lines = [
+            f"_MIDTargetView(target={self._target}, link='{self.link_.name}', terms={len(self.terms_)} [main={n_main}, inter={n_inter}])",
+            f"  Uninterpreted ratio: {ratio_str}",
+            f"  Intercept: {self.intercept_:.4g}",
+        ]
+        imp = self.importance().importance.head(max_terms)
+        lines.append("  Top terms (RMSE importance):")
+        for _, row in imp.iterrows():
+            lines.append(f"    {row['term']}: {row['importance']:.4g}")
+        return "\n".join(lines)
+
+    def plot(
+        self,
+        terms: str | list[str] | None = None,
+        limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        **kwargs,
+    ):
+        from . import plotting
+        return plotting.plot_effect(self, terms=terms, limits=limits, **kwargs)
+
+    def persp(
+        self,
+        terms: str | list[str] | None = None,
+        limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        **kwargs,
+    ):
+        from . import plotting
+        return plotting.persp(self, terms=terms, limits=limits, **kwargs)
+
+    def plotnine(
+        self,
+        terms: str | list[str] | None = None,
+        limits: tuple[float, float] | Literal["auto"] | None = "auto",
+        **kwargs,
+    ):
         from . import plotting
         return plotting.plotnine_effect(self, terms=terms, limits=limits, **kwargs)
+
+    def __repr__(self) -> str:
+        return f"_MIDTargetView(target={self._target}, n_terms={len(self.terms_)})"
 
 
 class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
@@ -649,6 +928,10 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         Fitted black-box model (scikit-learn compatible or plain ``Callable``).
     target_classes : str, list of str, or None, default=None
         Target class label(s) when explaining a classifier.
+    predict_fn : callable or None, default=None
+        Custom prediction function overriding ``estimator.predict`` /
+        ``estimator.predict_proba``. Accepts either ``predict_fn(estimator, X)``
+        or ``predict_fn(X)`` and returns a 1D or 2D array of target values.
     params_main, params_inter, penalty, link, basis, model_terms, interactions, split, centering, lump, mode, method, encoders, feature_names, verbose
         Passed to :class:`MIDRegressor`.
     """
@@ -657,6 +940,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         self,
         estimator: Any,
         target_classes: str | list[str] | None = None,
+        predict_fn: Callable[..., Any] | None = None,
         params_main: int | None = None,
         params_inter: int | None = None,
         penalty: float = 0.0,
@@ -675,6 +959,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
     ):
         self.estimator = estimator
         self.target_classes = target_classes
+        self.predict_fn = predict_fn
         if not callable(estimator) and not is_classifier(estimator) and target_classes is not None:
             warnings.warn(
                 "'target_classes' is specified but will be ignored because the estimator is not a classifier.",
@@ -699,6 +984,17 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         )
 
     def _predict_y_estimator(self, X) -> np.ndarray:
+        if self.predict_fn is not None:
+            import inspect
+            sig = inspect.signature(self.predict_fn)
+            pos_params = [
+                p for p in sig.parameters.values()
+                if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
+            has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
+            if has_varargs or len(pos_params) >= 2:
+                return np.asarray(self.predict_fn(self.estimator, X), dtype=float)
+            return np.asarray(self.predict_fn(X), dtype=float)
         if callable(self.estimator) and not hasattr(self.estimator, "predict") and not hasattr(self.estimator, "predict_proba"):
             return np.asarray(self.estimator(X), dtype=float)
         if is_classifier(self.estimator):
@@ -726,7 +1022,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
                 print(f"[{self.__class__.__name__}] Generating target predictions from estimator...")
             y = self._predict_y_estimator(X)
         if self.link == "auto":
-            self.link = "logit" if is_classifier(self.estimator) else "identity"
+            self.link = "logit" if (is_classifier(self.estimator) and self.predict_fn is None) else "identity"
         super().fit(X=X, y=y, sample_weight=sample_weight)
         self.estimator_ = self.estimator
         return self
@@ -843,7 +1139,7 @@ class MIDBreakdown:
         Fitted MID model.
     data : pandas.DataFrame or None, default=None
         Evaluation data. Uses training data if ``None``.
-    row : int or None, default=None
+    rows : int or None, default=None
         0-based row index to explain. Defaults to ``0``.
     by : {'term', 'variable'}, default='term'
         Decompose by model term or by individual variable.
@@ -855,13 +1151,18 @@ class MIDBreakdown:
         self,
         estimator: MIDRegressor | MIDExplainer,
         data: pd.DataFrame | None = None,
-        row: int | None = None,
+        rows: int | None = None,
         by: Literal["term", "variable"] = "term",
         target: int = 0,
+        **kwargs,
     ):
+        if rows is None and "row" in kwargs:
+            rows = kwargs.pop("row")
+        if kwargs:
+            raise TypeError(f"Unexpected keyword argument(s): {', '.join(kwargs.keys())}")
         check_is_fitted(estimator)
         src = estimator._train_X_ if data is None else estimator._validate_X(data)
-        row_idx = 0 if row is None else int(row)
+        row_idx = 0 if rows is None else int(rows)
         one_row = src.iloc[[row_idx]].copy()
 
         terms = estimator.terms()

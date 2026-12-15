@@ -26,7 +26,25 @@ def _require_shap():
 
 
 class MIDShapley:
-    """MID-Derived Shapley Values."""
+    """MID-Derived Shapley Values.
+
+    Converts a fitted MID model's term-level decomposition into exact
+    additive Shapley attributions wrapped in a ``shap.Explanation`` object.
+    Each two-way interaction term ``a:b`` is split equally between ``a`` and ``b``.
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    data : pandas.DataFrame
+        Data on which to compute Shapley attributions.
+
+    Attributes
+    ----------
+    explanation_ : shap.Explanation
+        SHAP explanation object containing ``values``, ``base_values``,
+        ``data``, and ``feature_names``.
+    """
 
     def __init__(self, estimator: MIDRegressor | MIDExplainer, data: pd.DataFrame):
         _require_shap()
@@ -72,6 +90,21 @@ def plot_shapley(
     variables: Any | None = None,
     **kwargs,
 ):
+    """Plot MID-Derived Shapley Values using ``shap.plots``.
+
+    Parameters
+    ----------
+    shapley : MIDShapley
+        Shapley attribution object computed via :class:`MIDShapley`.
+    style : {'beeswarm', 'violinplot', 'waterfall', 'barplot', 'scatter'}, default='beeswarm'
+        SHAP plot type to render.
+    instances : slice, int, list of int, or None, default=None
+        Row slice or indices of observations to include.
+    variables : slice, str, list of str, or None, default=None
+        Column slice or feature names to include.
+    **kwargs
+        Additional keyword arguments passed to the corresponding ``shap.plots`` function.
+    """
     _require_shap()
     style = utils.match_arg(style, ["beeswarm", "violinplot", "waterfall", "barplot", "scatter"])
     row_slice = instances if instances is not None else slice(None)

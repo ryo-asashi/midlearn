@@ -538,7 +538,38 @@ def persp(
     ax=None,
     **kwargs,
 ):
-    """Perspective 3D Surface Plots of MID Component Functions."""
+    """Perspective 3D Surface Plots of MID Component Functions.
+
+    Parameters
+    ----------
+    estimator : MIDRegressor or MIDExplainer
+        Fitted MID model.
+    terms : str, list of str, or None, default=None
+        Two-way interaction term(s) to plot. Defaults to all interaction terms.
+    theme : str, colortheme, or None, default=None
+        Color theme name or :class:`colortheme` instance.
+    intercept : bool, default=False
+        Whether to add the model intercept to the plotted surface.
+    main_effects : bool, default=False
+        Whether to include lower-order main effects in the surface.
+    resolution : int or tuple of (int, int), default=40
+        Grid resolution along each axis.
+    target : int or None, default=None
+        Target output index for multi-output models.
+    limits : tuple of (float, float), 'auto', or None, default='auto'
+        Shared z-axis limits across subplots.
+    ncols : int, default=3
+        Number of columns in the subplot grid.
+    ax : matplotlib.axes.Axes or None, default=None
+        Optional 3D axes to draw into.
+    **kwargs
+        Additional keyword arguments passed to ``plot_surface``.
+
+    Returns
+    -------
+    matplotlib.axes.Axes or numpy.ndarray of Axes
+        The created 3D axes.
+    """
     if terms is None:
         inter_terms = estimator.terms(main_effects=False, interactions=True)
         if not inter_terms:
@@ -570,7 +601,33 @@ def plot_importance(
     ax=None,
     **kwargs,
 ):
-    """Plot Term and Variable Importance."""
+    """Plot Term and Variable Importance.
+
+    Parameters
+    ----------
+    importance : MIDImportance
+        Importance object computed via :class:`MIDImportance`.
+    style : {'barplot', 'heatmap', 'boxplot'}, default='barplot'
+        Visualization style.
+    theme : str, colortheme, or None, default=None
+        Color theme name or :class:`colortheme` instance.
+    terms : list of str or None, default=None
+        Subset of terms to display.
+    max_nterms : int or None, default=30
+        Maximum number of terms to show (ignored for ``style='heatmap'``).
+    legend : str, bool, or None, default=None
+        Legend position (e.g., ``'top'``, ``'bottom'``, ``'left'``, ``'right'``,
+        ``'none'``) or ``False`` to hide.
+    ax : matplotlib.axes.Axes or None, default=None
+        Optional axes to draw into.
+    **kwargs
+        Additional keyword arguments passed to the underlying Matplotlib plot.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The Matplotlib axes containing the plot.
+    """
     style = utils.match_arg(style, ["barplot", "heatmap", "boxplot"])
     imp_df = importance.importance.copy()
     if terms is not None:
@@ -703,7 +760,36 @@ def plot_breakdown(
     ax=None,
     **kwargs,
 ):
-    """Plot Prediction Breakdowns."""
+    """Plot Prediction Breakdowns.
+
+    Parameters
+    ----------
+    breakdown : MIDBreakdown
+        Breakdown object computed via :class:`MIDBreakdown`.
+    style : {'waterfall', 'barplot'}, default='waterfall'
+        Visualization style.
+    theme : str, colortheme, or None, default=None
+        Qualitative color theme for positive and negative contributions.
+    terms : list of str or None, default=None
+        Subset of terms to display.
+    max_nterms : int or None, default=15
+        Maximum number of top terms to show; remaining terms are aggregated into ``others``.
+    others : str, default='others'
+        Label for aggregated remaining terms.
+    connectors : bool or dict, default=True
+        Whether to draw waterfall connector lines, or a dict of line style kwargs.
+    legend : str, bool, or None, default=None
+        Legend position or ``False`` to hide.
+    ax : matplotlib.axes.Axes or None, default=None
+        Optional axes to draw into.
+    **kwargs
+        Additional keyword arguments passed to ``barh``.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The Matplotlib axes containing the plot.
+    """
     from matplotlib.patches import Patch
 
     style = utils.match_arg(style, ["waterfall", "barplot"])
@@ -800,7 +886,34 @@ def plot_conditional(
     ax=None,
     **kwargs,
 ):
-    """Plot Conditional Expectations."""
+    """Plot Conditional Expectations.
+
+    Parameters
+    ----------
+    conditional : MIDConditional
+        Conditional expectation object computed via :class:`MIDConditional`.
+    style : {'ice', 'centered'}, default='ice'
+        Plot raw ICE curves (``'ice'``) or centered ICE curves (``'centered'``).
+    theme : str, colortheme, or None, default=None
+        Color theme name or :class:`colortheme` instance.
+    reference : int, default=0
+        Grid point index used as reference when ``style='centered'``.
+    points : bool, default=True
+        Whether to overlay observed data points.
+    sample : list or None, default=None
+        Optional subset of observation IDs (``.id``) to plot.
+    legend : str, bool, or None, default=None
+        Legend position or ``False`` to hide.
+    ax : matplotlib.axes.Axes or None, default=None
+        Optional axes to draw into.
+    **kwargs
+        Additional keyword arguments passed to ``ax.plot``.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The Matplotlib axes containing the plot.
+    """
     variable = conditional.variable
     yvar = "yhat"
     obs_df, con_df, pd_curve = _prepare_conditional_data(
@@ -831,7 +944,30 @@ def plot_sensitivity(
     ax=None,
     **kwargs,
 ):
-    """Plot Sensitivity Indices."""
+    """Plot Sensitivity Indices.
+
+    Parameters
+    ----------
+    sensitivity : MIDSensitivity
+        Sensitivity object computed via :class:`MIDSensitivity`.
+    style : {'barplot', 'heatmap', 'correlation'}, default='barplot'
+        Visualization style.
+    theme : str, colortheme, or None, default=None
+        Color theme name or :class:`colortheme` instance.
+    max_nterms : int or None, default=20
+        Maximum number of terms to display.
+    legend : str, bool, or None, default=None
+        Legend position or ``False`` to hide.
+    ax : matplotlib.axes.Axes or None, default=None
+        Optional axes to draw into.
+    **kwargs
+        Additional keyword arguments passed to the underlying Matplotlib plot.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The Matplotlib axes containing the plot.
+    """
     style = utils.match_arg(style, ["barplot", "heatmap", "correlation"])
     df = sensitivity.sensitivity.copy()
     ax = _get_ax(ax)
@@ -904,15 +1040,40 @@ def plot_midlist(
     ax=None,
     **kwargs,
 ):
-    """Compare MID Collection Objects."""
-    from .api import MIDRegressor, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
+    """Compare MID Collection Objects.
+
+    Parameters
+    ----------
+    midlist : MIDList
+        Collection of MID models or post-hoc evaluation objects.
+    terms : str, list of str, or None, default=None
+        Term(s) to plot when ``midlist`` contains MID models.
+    theme : str, colortheme, or None, default=None
+        Qualitative color theme for distinguishing collection items.
+    limits : tuple of (float, float), 'auto', or None, default='auto'
+        Shared y-axis limits when plotting multiple terms.
+    ncols : int, default=3
+        Number of columns in the subplot grid.
+    legend : str, bool, or None, default=None
+        Legend position or ``False`` to hide.
+    ax : matplotlib.axes.Axes or None, default=None
+        Optional axes to draw into.
+    **kwargs
+        Additional keyword arguments passed to the underlying Matplotlib plot.
+
+    Returns
+    -------
+    matplotlib.axes.Axes or numpy.ndarray of Axes
+        The created Matplotlib axes.
+    """
+    from .api import MIDRegressor, _MIDTargetView, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
     if len(midlist) == 0:
         raise ValueError("MIDList is empty.")
     first = midlist[0]
     th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
     cols = th.palette(len(midlist))
 
-    if isinstance(first, MIDRegressor):
+    if isinstance(first, (MIDRegressor, _MIDTargetView)):
         term_list = _resolve_plot_terms(first, terms=terms)
         if len(term_list) == 1 and ":" in term_list[0]:
             t = term_list[0]
@@ -1418,9 +1579,13 @@ def plotnine_midlist(
 ):
     """Compare MID Collection Objects using plotnine."""
     _require_plotnine()
-    from .api import MIDRegressor
-    if len(midlist) > 0 and isinstance(midlist[0], MIDRegressor):
-        term_list = _resolve_plot_terms(midlist[0], terms=terms)
+    from .api import MIDRegressor, _MIDTargetView, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
+    if len(midlist) == 0:
+        raise ValueError("MIDList is empty.")
+    first = midlist[0]
+
+    if isinstance(first, (MIDRegressor, _MIDTargetView)):
+        term_list = _resolve_plot_terms(first, terms=terms)
         ylim = None
         if isinstance(limits, (tuple, list, np.ndarray)):
             ylim = (float(limits[0]), float(limits[1]))
@@ -1429,7 +1594,9 @@ def plotnine_midlist(
             for t in term_list:
                 for m in midlist.items:
                     if t in m.terms() and ":" not in t:
-                        v = m.main_effects(t)[".effect"].to_numpy(dtype=float)
+                        df_t = m.main_effects(t)
+                        y_col = ".effect" if ".effect" in df_t.columns else ".effect_0"
+                        v = df_t[y_col].to_numpy(dtype=float)
                         if len(v) > 0:
                             vals.extend([float(np.nanmin(v)), float(np.nanmax(v))])
             if vals:
@@ -1439,12 +1606,19 @@ def plotnine_midlist(
 
         plots = []
         for t in term_list:
-            dfs = [m.main_effects(t).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items) if t in m.terms() and ":" not in t]
+            dfs = []
+            for lbl, m in zip(midlist.labels, midlist.items):
+                if t in m.terms() and ":" not in t:
+                    df_t = m.main_effects(t).copy()
+                    if ".effect" not in df_t.columns and ".effect_0" in df_t.columns:
+                        df_t[".effect"] = df_t[".effect_0"]
+                    df_t["model"] = lbl
+                    dfs.append(df_t)
             if not dfs:
                 continue
             df = pd.concat(dfs, ignore_index=True)
             df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
-            enc_t = midlist[0]._encoder(tag=t, order=1)
+            enc_t = first._encoder(tag=t, order=1)
             if enc_t.type == "factor":
                 p = (
                     p9.ggplot(df, p9.aes(x=t, y=".effect", fill="model"))
@@ -1467,4 +1641,68 @@ def plotnine_midlist(
         if not plots:
             raise ValueError("No plottable 1D terms found in MIDList.")
         return plots if (isinstance(terms, (list, tuple)) or len(plots) > 1) else plots[0]
-    raise TypeError("plotnine_midlist currently supports MIDList of MIDRegressor.")
+
+    if isinstance(first, (MIDImportance, MIDSensitivity)):
+        val_col = "importance" if isinstance(first, MIDImportance) else "total"
+        dfs = []
+        wide_dfs = []
+        for lbl, obj in zip(midlist.labels, midlist.items):
+            src = obj.importance if isinstance(obj, MIDImportance) else obj.sensitivity
+            sub = src[["term", val_col]].copy()
+            wide_dfs.append(sub.rename(columns={val_col: lbl}).set_index("term"))
+            sub["model"] = lbl
+            dfs.append(sub.rename(columns={val_col: "value"}))
+        merged = pd.concat(wide_dfs, axis=1).fillna(0.0)
+        order = merged.mean(axis=1).sort_values(ascending=True).index.tolist()
+        df = pd.concat(dfs, ignore_index=True)
+        df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
+        df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
+        p = (
+            p9.ggplot(df, p9.aes(x="term", y="value", fill="model"))
+            + _safe_geom(p9.geom_col, position="dodge", **kwargs)
+            + p9.coord_flip()
+            + ct.scale_fill_theme(theme or "ukiyoe")
+            + p9.labs(x="", y=val_col, fill="model")
+        )
+        return _apply_legend_p9(p, legend)
+
+    if isinstance(first, MIDBreakdown):
+        dfs = []
+        wide_dfs = []
+        for lbl, obj in zip(midlist.labels, midlist.items):
+            sub = obj.breakdown[["term", "mid"]].copy()
+            wide_dfs.append(sub.rename(columns={"mid": lbl}).set_index("term"))
+            sub["model"] = lbl
+            dfs.append(sub)
+        merged = pd.concat(wide_dfs, axis=1).fillna(0.0)
+        order = merged.abs().max(axis=1).sort_values(ascending=True).index.tolist()
+        df = pd.concat(dfs, ignore_index=True)
+        df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
+        df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
+        p = (
+            p9.ggplot(df, p9.aes(x="term", y="mid", fill="model"))
+            + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+            + _safe_geom(p9.geom_col, position="dodge", **kwargs)
+            + p9.coord_flip()
+            + ct.scale_fill_theme(theme or "ukiyoe")
+            + p9.labs(x="", y="effect", fill="model")
+        )
+        return _apply_legend_p9(p, legend)
+
+    if isinstance(first, MIDConditional):
+        dfs = []
+        for lbl, obj in zip(midlist.labels, midlist.items):
+            pd_curve = obj.conditional.groupby(obj.variable, as_index=False)["yhat"].mean()
+            pd_curve["model"] = lbl
+            dfs.append(pd_curve)
+        df = pd.concat(dfs, ignore_index=True)
+        df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
+        p = (
+            p9.ggplot(df, p9.aes(x=first.variable, y="yhat", color="model"))
+            + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+            + ct.scale_color_theme(theme or "ukiyoe")
+            + p9.labs(x=first.variable, y="mean yhat", color="model")
+        )
+        return _apply_legend_p9(p, legend)
+
+    raise TypeError(f"Unsupported item type '{type(first).__name__}' in MIDList.")

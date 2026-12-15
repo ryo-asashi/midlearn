@@ -29,6 +29,23 @@ def _is_numeric_series(s: pd.Series) -> bool:
 
 @dataclass
 class NumericEncoder:
+    """Encoder for numeric features using piecewise-linear or step-constant bases.
+
+    Parameters
+    ----------
+    name : str
+        Feature name.
+    basis : {'linear', 'constant'}
+        Basis function type (``'linear'`` for piecewise-linear interpolation
+        between knots; ``'constant'`` for step-function binning).
+    knots : numpy.ndarray
+        Knot locations (for ``'linear'``) or bin midpoints (for ``'constant'``).
+    breaks : numpy.ndarray
+        Bin edge breakpoints for ``'constant'``, or knot locations for ``'linear'``.
+    frame : pandas.DataFrame
+        Reference evaluation grid with the feature column and level indices.
+    """
+
     name: str
     basis: Literal["linear", "constant"]
     knots: np.ndarray  # knots (linear) or bin midpoints (constant)
@@ -88,6 +105,24 @@ class NumericEncoder:
 
 @dataclass
 class FactorEncoder:
+    """Encoder for categorical, string, and boolean features.
+
+    Parameters
+    ----------
+    name : str
+        Feature name.
+    olvs : list of str
+        Original factor levels observed in the training data.
+    lvs : list of str
+        Encoded factor levels after optional lumping.
+    mapping : dict of {str: str}
+        Mapping from original levels (``olvs``) to encoded levels (``lvs``).
+    ordered : bool
+        Whether the categorical feature is ordered.
+    frame : pandas.DataFrame
+        Reference evaluation grid with the categorical levels and indices.
+    """
+
     name: str
     olvs: list[str]
     lvs: list[str]
@@ -131,6 +166,35 @@ def make_encoder(
     sep: str = ">",
     weights: np.ndarray | None = None,
 ) -> NumericEncoder | FactorEncoder:
+    """Create a :class:`NumericEncoder` or :class:`FactorEncoder` from a data series.
+
+    Parameters
+    ----------
+    x : pandas.Series
+        Input feature column.
+    name : str
+        Feature name.
+    k : int or None, default=None
+        Maximum number of knots, bins, or factor levels. Defaults to 25 for
+        linear numeric bases and 10 for constant numeric bases.
+    basis : {'linear', 'constant'}, default='linear'
+        Basis function type for numeric features.
+    split : {'quantile', 'uniform'}, default='quantile'
+        Knot or breakpoint placement strategy for numeric features.
+    lump : {'none', 'rank', 'order', 'auto'}, default='none'
+        Level-lumping strategy for categorical features when ``len(levels) > k``.
+    others : str, default='others'
+        Label for lumped infrequent levels when ``lump='rank'``.
+    sep : str, default='>'
+        Separator used to join merged adjacent levels when ``lump='order'``.
+    weights : numpy.ndarray or None, default=None
+        Optional observation weights used for weighted quantiles or level counts.
+
+    Returns
+    -------
+    NumericEncoder or FactorEncoder
+        Configured feature encoder.
+    """
     if _is_numeric_series(x):
         arr = np.asarray(x, dtype=float)
         valid = arr[~np.isnan(arr)]
