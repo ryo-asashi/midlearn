@@ -694,7 +694,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         return plotting.plotnine_effect(self, terms=terms, limits=limits, target=target, **kwargs)
 
 
-class _MIDTargetView:
+class _MIDTargetView(BaseEstimator):
     """Lightweight single-target view of a fitted (multi-output) MIDRegressor."""
 
     def __init__(self, base: MIDRegressor, target: int):
@@ -703,6 +703,9 @@ class _MIDTargetView:
             raise IndexError(f"target={target} out of range for n_outputs_={base.n_outputs_}.")
         self._base = base
         self._target = int(target)
+
+    def fit(self, X=None, y=None):
+        raise TypeError("_MIDTargetView is a read-only view; call fit() on the parent MIDRegressor.")
 
     @property
     def is_fitted_(self) -> bool:

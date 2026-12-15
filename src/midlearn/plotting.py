@@ -1030,13 +1030,74 @@ def plot_sensitivity(
     return ax
 
 
+def _resolve_midlist_style_and_colors(
+    midlist: MIDList,
+    style: Literal["auto", "basic", "series"] = "auto",
+    theme: str | ct.colortheme | None = None,
+    colorbar: bool | None = None,
+):
+    from matplotlib.colors import Normalize
+
+    style_norm = utils.match_arg(style, ["auto", "basic", "series"])
+
+    num_vals: list[float] = []
+    labels_numeric = len(midlist.labels) > 0
+    for lbl in midlist.labels:
+        try:
+            v = float(lbl)
+            if not np.isfinite(v):
+                labels_numeric = False
+                break
+            num_vals.append(v)
+        except (TypeError, ValueError):
+            labels_numeric = False
+            break
+
+    if style_norm == "auto":
+        if colorbar is True:
+            eff_style = "series"
+        elif colorbar is False:
+            eff_style = "basic"
+        else:
+            eff_style = "series" if (labels_numeric and len(midlist) >= 4) else "basic"
+    else:
+        eff_style = style_norm
+
+    use_cbar = (eff_style == "series") if colorbar is None else bool(colorbar)
+    x_vals = np.asarray(num_vals, dtype=float) if labels_numeric else np.arange(len(midlist), dtype=float)
+
+    if use_cbar:
+        th = _resolve_theme(theme if theme is not None else "neon", "sequential")
+        vmin, vmax = float(np.min(x_vals)), float(np.max(x_vals))
+        if vmin == vmax:
+            vmax = vmin + 1.0
+        norm = Normalize(vmin=vmin, vmax=vmax)
+        cmap = th.to_cmap()
+        cols = [cmap(norm(v)) for v in x_vals]
+        return eff_style, cols, True, norm, cmap, x_vals, labels_numeric
+
+    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+    cols = th.palette(len(midlist))
+    return eff_style, cols, False, None, None, x_vals, labels_numeric
+
+
+def _model_intercept_scalar(model) -> float:
+    b = getattr(model, "intercept_", 0.0)
+    if isinstance(b, np.ndarray):
+        return float(b.ravel()[0])
+    return float(b)
+
+
 def plot_midlist(
     midlist: MIDList,
     terms: str | list[str] | None = None,
+    style: Literal["auto", "basic", "series"] = "auto",
     theme: str | ct.colortheme | None = None,
+    intercept: bool = False,
     limits: tuple[float, float] | Literal["auto"] | None = "auto",
     ncols: int = 3,
     legend: str | bool | None = None,
+    colorbar: bool | None = None,
     ax=None,
     **kwargs,
 ):
@@ -1048,14 +1109,26 @@ def plot_midlist(
         Collection of MID models or post-hoc evaluation objects.
     terms : str, list of str, or None, default=None
         Term(s) to plot when ``midlist`` contains MID models.
+    style : {'auto', 'basic', 'series'}, default='auto'
+        Collection visualization style. ``'basic'`` uses discrete categorical
+        colors/bars for model comparison; ``'series'`` uses continuous
+        gradients or trajectories across ordered/time-indexed items.
+        ``'auto'`` selects ``'series'`` when all ``midlist.labels`` are
+        numeric and ``len(midlist) >= 4``.
     theme : str, colortheme, or None, default=None
-        Qualitative color theme for distinguishing collection items.
+        Color theme for distinguishing collection items. Defaults to ``'ukiyoe'``
+        for discrete plots or ``'neon'`` for ``'series'`` curves.
+    intercept : bool, default=False
+        Whether to add each model's intercept to its component effects
+        (useful for ``style='series'`` on survival or probability curves).
     limits : tuple of (float, float), 'auto', or None, default='auto'
         Shared y-axis limits when plotting multiple terms.
     ncols : int, default=3
         Number of columns in the subplot grid.
     legend : str, bool, or None, default=None
         Legend position or ``False`` to hide.
+    colorbar : bool or None, default=None
+        Optional override to force or suppress a continuous colorbar.
     ax : matplotlib.axes.Axes or None, default=None
         Optional axes to draw into.
     **kwargs
@@ -1066,12 +1139,15 @@ def plot_midlist(
     matplotlib.axes.Axes or numpy.ndarray of Axes
         The created Matplotlib axes.
     """
+    from matplotlib.cm import ScalarMappable
     from .api import MIDRegressor, _MIDTargetView, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
     if len(midlist) == 0:
         raise ValueError("MIDList is empty.")
     first = midlist[0]
-    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
-    cols = th.palette(len(midlist))
+    eff_style, cols, use_cbar, norm, cmap, x_vals, labels_numeric = _resolve_midlist_style_and_colors(
+        midlist, style=style, theme=theme, colorbar=colorbar
+    )
+    hide_legend = legend is False or (isinstance(legend, str) and legend.lower() == "none")
 
     if isinstance(first, (MIDRegressor, _MIDTargetView)):
         term_list = _resolve_plot_terms(first, terms=terms)
@@ -1079,7 +1155,7 @@ def plot_midlist(
             t = term_list[0]
             fig, axes = plt.subplots(1, len(midlist), figsize=(5.2 * len(midlist), 4.0), squeeze=False)
             for idx, (lbl, model) in enumerate(zip(midlist.labels, midlist.items)):
-                _plot_single_effect_mpl(model, term=t, ax=axes[0, idx], **kwargs)
+                _plot_single_effect_mpl(model, term=t, intercept=intercept, ax=axes[0, idx], **kwargs)
             return axes
 
         # Compute shared y-limits across all models & terms if limits='auto' or tuple
@@ -1094,6 +1170,8 @@ def plot_midlist(
                         df_t = model.main_effects(t) if ":" not in t else model.interaction_effects(t)
                         y_col = ".effect" if ".effect" in df_t.columns else ".effect_0"
                         v = df_t[y_col].to_numpy(dtype=float)
+                        if intercept:
+                            v = v + _model_intercept_scalar(model)
                         if len(v) > 0:
                             vals.extend([float(np.nanmin(v)), float(np.nanmax(v))])
             if vals:
@@ -1101,22 +1179,31 @@ def plot_midlist(
                 pad = 0.05 * (vmax - vmin) if vmax > vmin else 0.1
                 ylim = (vmin - pad, vmax + pad)
 
-        def _draw_one_term(target_ax, t: str) -> None:
+        def _draw_one_term(target_ax, t: str, show_discrete_legend: bool = True) -> None:
             for lbl, model, c in zip(midlist.labels, midlist.items, cols):
                 if t in model.terms():
                     df = model.main_effects(t)
-                    target_ax.plot(df[t], df[".effect"], label=lbl, color=c, **kwargs)
-            target_ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+                    y_vals = df[".effect"].to_numpy(dtype=float)
+                    if intercept:
+                        y_vals = y_vals + _model_intercept_scalar(model)
+                    target_ax.plot(df[t], y_vals, label=lbl, color=c, **kwargs)
+            if not intercept:
+                target_ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
             target_ax.set_xlabel(t)
             target_ax.set_ylabel("effect")
             if ylim is not None:
                 target_ax.set_ylim(ylim)
-            target_ax.legend(frameon=False)
-            _apply_legend_mpl(target_ax, legend)
+            if show_discrete_legend and not use_cbar:
+                target_ax.legend(frameon=False)
+                _apply_legend_mpl(target_ax, legend)
 
         if len(term_list) == 1:
             ax = _get_ax(ax)
             _draw_one_term(ax, term_list[0])
+            if use_cbar and not hide_legend:
+                sm = ScalarMappable(norm=norm, cmap=cmap)
+                sm.set_array([])
+                ax.figure.colorbar(sm, ax=ax)
             return ax
 
         n = len(term_list)
@@ -1125,10 +1212,14 @@ def plot_midlist(
         fig, axes_grid = plt.subplots(nr, nc, figsize=(4.8 * nc, 3.8 * nr), squeeze=False)
         flat_axes = axes_grid.ravel()
         for i, t in enumerate(term_list):
-            _draw_one_term(flat_axes[i], t)
+            _draw_one_term(flat_axes[i], t, show_discrete_legend=True)
         for j in range(n, len(flat_axes)):
             flat_axes[j].set_visible(False)
         fig.tight_layout()
+        if use_cbar and not hide_legend:
+            sm = ScalarMappable(norm=norm, cmap=cmap)
+            sm.set_array([])
+            fig.colorbar(sm, ax=flat_axes[:n].tolist())
         return flat_axes[:n]
 
     if isinstance(first, (MIDImportance, MIDSensitivity)):
@@ -1139,20 +1230,49 @@ def plot_midlist(
             sub = src[["term", val_col]].rename(columns={val_col: lbl})
             dfs.append(sub.set_index("term"))
         merged = pd.concat(dfs, axis=1).fillna(0.0)
-        order = merged.mean(axis=1).sort_values(ascending=True).index
         ax = _get_ax(ax)
+        if eff_style == "series":
+            order_desc = merged.mean(axis=1).sort_values(ascending=False).index
+            th_q = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+            t_cols = th_q.palette(len(order_desc))
+            for term_name, tc in zip(order_desc, t_cols):
+                ax.plot(x_vals, merged.loc[term_name].to_numpy(dtype=float), label=term_name, color=tc, linewidth=2.0, **kwargs)
+            if not labels_numeric:
+                ax.set_xticks(x_vals)
+                ax.set_xticklabels(midlist.labels)
+            ax.set_ylabel(val_col)
+            ax.legend(frameon=False)
+            _apply_legend_mpl(ax, legend)
+            return ax
+        order = merged.mean(axis=1).sort_values(ascending=True).index
         merged.loc[order].plot(kind="barh", ax=ax, color=cols, **kwargs)
         ax.set_xlabel(val_col)
+        _apply_legend_mpl(ax, legend)
         return ax
 
     if isinstance(first, MIDBreakdown):
         dfs = [obj.breakdown.set_index("term")[["mid"]].rename(columns={"mid": lbl}) for lbl, obj in zip(midlist.labels, midlist.items)]
         merged = pd.concat(dfs, axis=1).fillna(0.0)
-        order = merged.abs().max(axis=1).sort_values(ascending=True).index
         ax = _get_ax(ax)
+        if eff_style == "series":
+            order_desc = merged.abs().max(axis=1).sort_values(ascending=False).index
+            th_q = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+            t_cols = th_q.palette(len(order_desc))
+            for term_name, tc in zip(order_desc, t_cols):
+                ax.plot(x_vals, merged.loc[term_name].to_numpy(dtype=float), label=term_name, color=tc, linewidth=2.0, **kwargs)
+            ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+            if not labels_numeric:
+                ax.set_xticks(x_vals)
+                ax.set_xticklabels(midlist.labels)
+            ax.set_ylabel("effect")
+            ax.legend(frameon=False)
+            _apply_legend_mpl(ax, legend)
+            return ax
+        order = merged.abs().max(axis=1).sort_values(ascending=True).index
         merged.loc[order].plot(kind="barh", ax=ax, color=cols, **kwargs)
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.set_xlabel("effect")
+        _apply_legend_mpl(ax, legend)
         return ax
 
     if isinstance(first, MIDConditional):
@@ -1162,8 +1282,14 @@ def plot_midlist(
             ax.plot(pd_curve[obj.variable], pd_curve["yhat"], label=lbl, color=c, linewidth=2.0, **kwargs)
         ax.set_xlabel(first.variable)
         ax.set_ylabel("mean yhat")
-        ax.legend(frameon=False)
-        _apply_legend_mpl(ax, legend)
+        if use_cbar:
+            if not hide_legend:
+                sm = ScalarMappable(norm=norm, cmap=cmap)
+                sm.set_array([])
+                ax.figure.colorbar(sm, ax=ax)
+        else:
+            ax.legend(frameon=False)
+            _apply_legend_mpl(ax, legend)
         return ax
 
     raise TypeError(f"Unsupported item type '{type(first).__name__}' in MIDList.")
@@ -1572,9 +1698,12 @@ def plotnine_sensitivity(
 def plotnine_midlist(
     midlist: MIDList,
     terms: str | list[str] | None = None,
+    style: Literal["auto", "basic", "series"] = "auto",
     theme=None,
+    intercept: bool = False,
     limits: tuple[float, float] | Literal["auto"] | None = "auto",
     legend: str | bool | None = None,
+    colorbar: bool | None = None,
     **kwargs,
 ):
     """Compare MID Collection Objects using plotnine."""
@@ -1583,6 +1712,9 @@ def plotnine_midlist(
     if len(midlist) == 0:
         raise ValueError("MIDList is empty.")
     first = midlist[0]
+    eff_style, _, use_cbar, _, _, x_vals, _ = _resolve_midlist_style_and_colors(
+        midlist, style=style, theme=theme, colorbar=colorbar
+    )
 
     if isinstance(first, (MIDRegressor, _MIDTargetView)):
         term_list = _resolve_plot_terms(first, terms=terms)
@@ -1597,6 +1729,8 @@ def plotnine_midlist(
                         df_t = m.main_effects(t)
                         y_col = ".effect" if ".effect" in df_t.columns else ".effect_0"
                         v = df_t[y_col].to_numpy(dtype=float)
+                        if intercept:
+                            v = v + _model_intercept_scalar(m)
                         if len(v) > 0:
                             vals.extend([float(np.nanmin(v)), float(np.nanmax(v))])
             if vals:
@@ -1607,12 +1741,16 @@ def plotnine_midlist(
         plots = []
         for t in term_list:
             dfs = []
-            for lbl, m in zip(midlist.labels, midlist.items):
+            for idx, (lbl, m) in enumerate(zip(midlist.labels, midlist.items)):
                 if t in m.terms() and ":" not in t:
                     df_t = m.main_effects(t).copy()
                     if ".effect" not in df_t.columns and ".effect_0" in df_t.columns:
                         df_t[".effect"] = df_t[".effect_0"]
+                    if intercept:
+                        df_t[".effect"] = df_t[".effect"].to_numpy(dtype=float) + _model_intercept_scalar(m)
                     df_t["model"] = lbl
+                    if use_cbar:
+                        df_t[".level"] = float(x_vals[idx])
                     dfs.append(df_t)
             if not dfs:
                 continue
@@ -1620,21 +1758,37 @@ def plotnine_midlist(
             df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
             enc_t = first._encoder(tag=t, order=1)
             if enc_t.type == "factor":
-                p = (
-                    p9.ggplot(df, p9.aes(x=t, y=".effect", fill="model"))
-                    + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
-                    + _safe_geom(p9.geom_col, position="dodge", **kwargs)
-                    + ct.scale_fill_theme(theme or "ukiyoe")
-                    + p9.labs(x=t, y="effect", fill="model")
-                )
+                if use_cbar:
+                    p = (
+                        p9.ggplot(df, p9.aes(x=t, y=".effect", fill=".level", group="model"))
+                        + _safe_geom(p9.geom_col, position="dodge", **kwargs)
+                        + ct.scale_fill_theme(theme or "neon")
+                        + p9.labs(x=t, y="effect", fill="level")
+                    )
+                else:
+                    p = (
+                        p9.ggplot(df, p9.aes(x=t, y=".effect", fill="model"))
+                        + _safe_geom(p9.geom_col, position="dodge", **kwargs)
+                        + ct.scale_fill_theme(theme or "ukiyoe")
+                        + p9.labs(x=t, y="effect", fill="model")
+                    )
             else:
-                p = (
-                    p9.ggplot(df, p9.aes(x=t, y=".effect", color="model"))
-                    + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
-                    + _safe_geom(p9.geom_line, **kwargs)
-                    + ct.scale_color_theme(theme or "ukiyoe")
-                    + p9.labs(x=t, y="effect", color="model")
-                )
+                if use_cbar:
+                    p = (
+                        p9.ggplot(df, p9.aes(x=t, y=".effect", color=".level", group="model"))
+                        + _safe_geom(p9.geom_line, **kwargs)
+                        + ct.scale_color_theme(theme or "neon")
+                        + p9.labs(x=t, y="effect", color="level")
+                    )
+                else:
+                    p = (
+                        p9.ggplot(df, p9.aes(x=t, y=".effect", color="model"))
+                        + _safe_geom(p9.geom_line, **kwargs)
+                        + ct.scale_color_theme(theme or "ukiyoe")
+                        + p9.labs(x=t, y="effect", color="model")
+                    )
+            if not intercept:
+                p = p + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
             if ylim is not None:
                 p = p + p9.coord_cartesian(ylim=ylim)
             plots.append(_apply_legend_p9(p, legend))
@@ -1646,15 +1800,26 @@ def plotnine_midlist(
         val_col = "importance" if isinstance(first, MIDImportance) else "total"
         dfs = []
         wide_dfs = []
-        for lbl, obj in zip(midlist.labels, midlist.items):
+        for idx, (lbl, obj) in enumerate(zip(midlist.labels, midlist.items)):
             src = obj.importance if isinstance(obj, MIDImportance) else obj.sensitivity
             sub = src[["term", val_col]].copy()
             wide_dfs.append(sub.rename(columns={val_col: lbl}).set_index("term"))
             sub["model"] = lbl
+            sub[".level"] = float(x_vals[idx])
             dfs.append(sub.rename(columns={val_col: "value"}))
         merged = pd.concat(wide_dfs, axis=1).fillna(0.0)
-        order = merged.mean(axis=1).sort_values(ascending=True).index.tolist()
         df = pd.concat(dfs, ignore_index=True)
+        if eff_style == "series":
+            order_desc = merged.mean(axis=1).sort_values(ascending=False).index.tolist()
+            df["term"] = pd.Categorical(df["term"], categories=order_desc, ordered=True)
+            p = (
+                p9.ggplot(df, p9.aes(x=".level", y="value", color="term"))
+                + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+                + ct.scale_color_theme(theme or "ukiyoe")
+                + p9.labs(x="", y=val_col, color="term")
+            )
+            return _apply_legend_p9(p, legend)
+        order = merged.mean(axis=1).sort_values(ascending=True).index.tolist()
         df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
         df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
         p = (
@@ -1669,14 +1834,26 @@ def plotnine_midlist(
     if isinstance(first, MIDBreakdown):
         dfs = []
         wide_dfs = []
-        for lbl, obj in zip(midlist.labels, midlist.items):
+        for idx, (lbl, obj) in enumerate(zip(midlist.labels, midlist.items)):
             sub = obj.breakdown[["term", "mid"]].copy()
             wide_dfs.append(sub.rename(columns={"mid": lbl}).set_index("term"))
             sub["model"] = lbl
+            sub[".level"] = float(x_vals[idx])
             dfs.append(sub)
         merged = pd.concat(wide_dfs, axis=1).fillna(0.0)
-        order = merged.abs().max(axis=1).sort_values(ascending=True).index.tolist()
         df = pd.concat(dfs, ignore_index=True)
+        if eff_style == "series":
+            order_desc = merged.abs().max(axis=1).sort_values(ascending=False).index.tolist()
+            df["term"] = pd.Categorical(df["term"], categories=order_desc, ordered=True)
+            p = (
+                p9.ggplot(df, p9.aes(x=".level", y="mid", color="term"))
+                + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+                + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+                + ct.scale_color_theme(theme or "ukiyoe")
+                + p9.labs(x="", y="effect", color="term")
+            )
+            return _apply_legend_p9(p, legend)
+        order = merged.abs().max(axis=1).sort_values(ascending=True).index.tolist()
         df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
         df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
         p = (
@@ -1691,18 +1868,28 @@ def plotnine_midlist(
 
     if isinstance(first, MIDConditional):
         dfs = []
-        for lbl, obj in zip(midlist.labels, midlist.items):
+        for idx, (lbl, obj) in enumerate(zip(midlist.labels, midlist.items)):
             pd_curve = obj.conditional.groupby(obj.variable, as_index=False)["yhat"].mean()
             pd_curve["model"] = lbl
+            if use_cbar:
+                pd_curve[".level"] = float(x_vals[idx])
             dfs.append(pd_curve)
         df = pd.concat(dfs, ignore_index=True)
         df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
-        p = (
-            p9.ggplot(df, p9.aes(x=first.variable, y="yhat", color="model"))
-            + _safe_geom(p9.geom_line, size=1.1, **kwargs)
-            + ct.scale_color_theme(theme or "ukiyoe")
-            + p9.labs(x=first.variable, y="mean yhat", color="model")
-        )
+        if use_cbar:
+            p = (
+                p9.ggplot(df, p9.aes(x=first.variable, y="yhat", color=".level", group="model"))
+                + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+                + ct.scale_color_theme(theme or "neon")
+                + p9.labs(x=first.variable, y="mean yhat", color="level")
+            )
+        else:
+            p = (
+                p9.ggplot(df, p9.aes(x=first.variable, y="yhat", color="model"))
+                + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+                + ct.scale_color_theme(theme or "ukiyoe")
+                + p9.labs(x=first.variable, y="mean yhat", color="model")
+            )
         return _apply_legend_p9(p, legend)
 
     raise TypeError(f"Unsupported item type '{type(first).__name__}' in MIDList.")

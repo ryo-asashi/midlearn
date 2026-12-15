@@ -568,5 +568,54 @@ class TestMidlearnNative(unittest.TestCase):
             self.assertTrue(bool(obj.__doc__ and len(obj.__doc__.strip()) > 20), f"Missing docstring on {obj}")
 
 
+    def test_survival_time_dependent_and_continuous_colorbar(self):
+        rng = np.random.default_rng(42)
+        n = 300
+        x1 = rng.uniform(-2.0, 2.0, size=n)
+        x2 = rng.uniform(-2.0, 2.0, size=n)
+        X = pd.DataFrame({"x1": x1, "x2": x2})
+        times = list(range(10))
+        S = np.column_stack([
+            np.exp(-0.08 * t * np.exp((0.3 + 0.12 * t) * x1 - 0.4 * (x2 ** 2)))
+            for t in times
+        ])
+        reg = MIDRegressor(params_main=8, params_inter=5, interactions=True).fit(X, S)
+        ml = reg.as_midlist(labels=times)
+        from midlearn.api import BaseEstimator, check_is_fitted
+        self.assertIsInstance(ml[0], BaseEstimator)
+        self.assertTrue(hasattr(ml[0], "fit"))
+        check_is_fitted(ml[0])
+
+        imps = reg.importance()
+        self.assertIsInstance(imps, MIDList)
+        self.assertEqual(len(imps), 10)
+
+        ax1 = reg.plot(colorbar=True)
+        self.assertEqual(len(ax1), 2)
+        self.assertEqual(len(ax1[0].figure.axes), 3)  # 2 panels + 1 colorbar
+
+        ax2 = ml.plot()  # numeric labels >= 4 -> auto continuous colorbar
+        self.assertEqual(len(ax2[0].figure.axes), 3)
+
+        ax3 = ml.conditional("x1", max_obs=30).plot()
+        self.assertEqual(len(ax3.figure.axes), 2)  # 1 panel + 1 colorbar
+
+        # style='series' + intercept=True shifts curves by each target's baseline survival
+        ax_int = ml.plot(style="series", intercept=True)
+        y_vals_t0 = ax_int[0].get_lines()[0].get_ydata()
+        self.assertAlmostEqual(float(np.mean(y_vals_t0)), float(reg.intercept_[0]), places=1)
+
+        # style='series' on MIDImportance and MIDBreakdown -> trajectory lines
+        ax_imp_ser = imps.plot(style="series")
+        self.assertEqual(len(ax_imp_ser.get_lines()), 3)
+        ax_brk_ser = reg.breakdown(rows=0).plot(style="series")
+        self.assertGreaterEqual(len(ax_brk_ser.get_lines()), 3)
+
+        # style='basic' forces discrete legend even with numeric labels
+        ax_basic = ml.plot(style="basic")
+        self.assertIsNotNone(ax_basic[0].get_legend())
+        plt.close("all")
+
+
 if __name__ == "__main__":
     unittest.main()
