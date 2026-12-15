@@ -600,10 +600,20 @@ class TestMidlearnNative(unittest.TestCase):
         ax3 = ml.conditional("x1", max_obs=30).plot()
         self.assertEqual(len(ax3.figure.axes), 2)  # 1 panel + 1 colorbar
 
-        # style='series' + intercept=True shifts curves by each target's baseline survival
+        # style='series' + intercept=True: x-axis=models (0..9), color=feature values
         ax_int = ml.plot(style="series", intercept=True)
-        y_vals_t0 = ax_int[0].get_lines()[0].get_ydata()
-        self.assertAlmostEqual(float(np.mean(y_vals_t0)), float(reg.intercept_[0]), places=1)
+        self.assertEqual(ax_int[0].get_xlabel(), "model")
+        # Each line traces one feature grid point across all 10 time points
+        first_line_x = ax_int[0].get_lines()[0].get_xdata()
+        first_line_y = ax_int[0].get_lines()[0].get_ydata()
+        self.assertEqual(len(first_line_x), 10)
+        self.assertTrue(np.allclose(first_line_x, np.arange(10, dtype=float)))
+        self.assertAlmostEqual(float(first_line_y[0]), float(reg.intercept_[0]), places=2)
+
+        # style='series' on MIDConditional: x-axis=models, color=feature values
+        ax_cond_ser = ml.conditional("x1", max_obs=30).plot(style="series")
+        self.assertEqual(ax_cond_ser.get_xlabel(), "model")
+        self.assertEqual(len(ax_cond_ser.get_lines()[0].get_xdata()), 10)
 
         # style='series' on MIDImportance and MIDBreakdown -> trajectory lines
         ax_imp_ser = imps.plot(style="series")
@@ -611,9 +621,22 @@ class TestMidlearnNative(unittest.TestCase):
         ax_brk_ser = reg.breakdown(rows=0).plot(style="series")
         self.assertGreaterEqual(len(ax_brk_ser.get_lines()), 3)
 
-        # style='basic' forces discrete legend even with numeric labels
-        ax_basic = ml.plot(style="basic")
-        self.assertIsNotNone(ax_basic[0].get_legend())
+        # Continuous colorbar depends on numeric labels even when style='basic'
+        ax_basic_num = ml.plot(style="basic")
+        self.assertEqual(len(ax_basic_num[0].figure.axes), 3)  # 2 panels + 1 colorbar
+        # colorbar=False forces discrete legend even with numeric labels
+        ax_basic_disc = ml.plot(style="basic", colorbar=False)
+        self.assertIsNotNone(ax_basic_disc[0].get_legend())
+
+        # Categorical feature in MIDList (style='basic' -> grouped bars, style='series' -> lines per level)
+        Y2_cat = np.column_stack([self.y, 0.5 * self.y + 1.0])
+        reg_cat = MIDRegressor(params_main=6, interactions=False).fit(self.X, Y2_cat)
+        ml_cat = reg_cat.as_midlist(labels=[0.0, 1.0])
+        ax_cat_basic = ml_cat.plot(terms="cat", style="basic")
+        self.assertGreater(len(ax_cat_basic.patches), 0)
+        ax_cat_series = ml_cat.plot(terms="cat", style="series")
+        self.assertEqual(len(ax_cat_series.get_lines()), len(reg_cat._encoder("cat", 1).lvs) + 1)
+        self.assertIsNotNone(ax_cat_series.get_legend())
         plt.close("all")
 
 

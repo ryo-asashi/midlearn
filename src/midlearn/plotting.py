@@ -1037,6 +1037,7 @@ def _resolve_midlist_style_and_colors(
     colorbar: bool | None = None,
 ):
     from matplotlib.colors import Normalize
+    from .api import MIDImportance, MIDSensitivity, MIDBreakdown
 
     style_norm = utils.match_arg(style, ["auto", "basic", "series"])
 
@@ -1053,20 +1054,19 @@ def _resolve_midlist_style_and_colors(
             labels_numeric = False
             break
 
+    is_table_type = len(midlist) > 0 and isinstance(midlist[0], (MIDImportance, MIDSensitivity, MIDBreakdown))
     if style_norm == "auto":
-        if colorbar is True:
+        if is_table_type and labels_numeric and len(midlist) >= 4:
             eff_style = "series"
-        elif colorbar is False:
-            eff_style = "basic"
         else:
-            eff_style = "series" if (labels_numeric and len(midlist) >= 4) else "basic"
+            eff_style = "basic"
     else:
         eff_style = style_norm
 
-    use_cbar = (eff_style == "series") if colorbar is None else bool(colorbar)
+    use_cbar = (labels_numeric and len(midlist) >= 2) if colorbar is None else bool(colorbar)
     x_vals = np.asarray(num_vals, dtype=float) if labels_numeric else np.arange(len(midlist), dtype=float)
 
-    if use_cbar:
+    if eff_style == "basic" and use_cbar and not is_table_type:
         th = _resolve_theme(theme if theme is not None else "neon", "sequential")
         vmin, vmax = float(np.min(x_vals)), float(np.max(x_vals))
         if vmin == vmax:
@@ -1086,6 +1086,12 @@ def _model_intercept_scalar(model) -> float:
     if isinstance(b, np.ndarray):
         return float(b.ravel()[0])
     return float(b)
+
+
+def _series_x_numeric(series: pd.Series) -> np.ndarray:
+    if isinstance(series.dtype, pd.IntervalDtype):
+        return series.array.mid.to_numpy(dtype=float)
+    return pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
 
 
 def plot_midlist(
@@ -1110,14 +1116,18 @@ def plot_midlist(
     terms : str, list of str, or None, default=None
         Term(s) to plot when ``midlist`` contains MID models.
     style : {'auto', 'basic', 'series'}, default='auto'
-        Collection visualization style. ``'basic'`` uses discrete categorical
-        colors/bars for model comparison; ``'series'`` uses continuous
-        gradients or trajectories across ordered/time-indexed items.
-        ``'auto'`` selects ``'series'`` when all ``midlist.labels`` are
-        numeric and ``len(midlist) >= 4``.
+        Collection visualization style.
+
+        - ``'basic'``: Plots each model/item overlaid by feature (for models and
+          conditional expectations) or grouped horizontal bars (for importance,
+          sensitivity, and breakdowns).
+        - ``'series'``: Places the collection models (e.g., time points) on the
+          horizontal axis and maps feature values (or terms) to color.
+        - ``'auto'``: Selects ``'series'`` for numeric-labeled table collections
+          with 4+ items, and ``'basic'`` otherwise (automatically using a
+          continuous colorbar when model labels are numeric and ``len >= 4``).
     theme : str, colortheme, or None, default=None
-        Color theme for distinguishing collection items. Defaults to ``'ukiyoe'``
-        for discrete plots or ``'neon'`` for ``'series'`` curves.
+        Color theme name or :class:`colortheme` instance.
     intercept : bool, default=False
         Whether to add each model's intercept to its component effects
         (useful for ``style='series'`` on survival or probability curves).
@@ -1128,7 +1138,8 @@ def plot_midlist(
     legend : str, bool, or None, default=None
         Legend position or ``False`` to hide.
     colorbar : bool or None, default=None
-        Optional override to force or suppress a continuous colorbar.
+        Optional override to force or suppress a continuous colorbar in
+        ``style='basic'``.
     ax : matplotlib.axes.Axes or None, default=None
         Optional axes to draw into.
     **kwargs
@@ -1140,6 +1151,7 @@ def plot_midlist(
         The created Matplotlib axes.
     """
     from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import Normalize
     from .api import MIDRegressor, _MIDTargetView, MIDImportance, MIDBreakdown, MIDConditional, MIDSensitivity
     if len(midlist) == 0:
         raise ValueError("MIDList is empty.")
@@ -1151,20 +1163,24 @@ def plot_midlist(
 
     if isinstance(first, (MIDRegressor, _MIDTargetView)):
         term_list = _resolve_plot_terms(first, terms=terms)
-        if len(term_list) == 1 and ":" in term_list[0]:
+        if eff_style == "basic" and len(term_list) == 1 and ":" in term_list[0]:
             t = term_list[0]
             fig, axes = plt.subplots(1, len(midlist), figsize=(5.2 * len(midlist), 4.0), squeeze=False)
             for idx, (lbl, model) in enumerate(zip(midlist.labels, midlist.items)):
                 _plot_single_effect_mpl(model, term=t, intercept=intercept, ax=axes[0, idx], **kwargs)
             return axes
 
-        # Compute shared y-limits across all models & terms if limits='auto' or tuple
+        # Filter to 1D terms for series / line comparison
+        plottable_terms = [t for t in term_list if ":" not in t] if eff_style == "series" else term_list
+        if not plottable_terms:
+            raise ValueError("No plottable 1D terms found in MIDList.")
+
         ylim = None
         if isinstance(limits, (tuple, list, np.ndarray)):
             ylim = (float(limits[0]), float(limits[1]))
-        elif limits == "auto" and len(term_list) > 1:
+        elif limits == "auto" and len(plottable_terms) > 1:
             vals = []
-            for t in term_list:
+            for t in plottable_terms:
                 for model in midlist.items:
                     if t in model.terms():
                         df_t = model.main_effects(t) if ":" not in t else model.interaction_effects(t)
@@ -1179,44 +1195,122 @@ def plot_midlist(
                 pad = 0.05 * (vmax - vmin) if vmax > vmin else 0.1
                 ylim = (vmin - pad, vmax + pad)
 
-        def _draw_one_term(target_ax, t: str, show_discrete_legend: bool = True) -> None:
-            for lbl, model, c in zip(midlist.labels, midlist.items, cols):
-                if t in model.terms():
-                    df = model.main_effects(t)
-                    y_vals = df[".effect"].to_numpy(dtype=float)
-                    if intercept:
-                        y_vals = y_vals + _model_intercept_scalar(model)
-                    target_ax.plot(df[t], y_vals, label=lbl, color=c, **kwargs)
+        def _draw_one_term_basic(target_ax, t: str) -> None:
+            enc_t = first._encoder(tag=t, order=1)
+            if enc_t.type == "factor":
+                levels = list(enc_t.lvs)
+                x_pos = np.arange(len(levels), dtype=float)
+                m_cnt = len(midlist.items)
+                bar_w = 0.8 / max(1, m_cnt)
+                for idx, (lbl, model, c) in enumerate(zip(midlist.labels, midlist.items, cols)):
+                    if t in model.terms():
+                        df = model.main_effects(t)
+                        val_map = dict(zip(df[t].astype(str), df[".effect"].to_numpy(dtype=float)))
+                        y_vals = np.array([val_map.get(str(lv), 0.0) for lv in levels], dtype=float)
+                        if intercept:
+                            y_vals = y_vals + _model_intercept_scalar(model)
+                        offset = (idx - 0.5 * (m_cnt - 1)) * bar_w
+                        target_ax.bar(x_pos + offset, y_vals, width=bar_w, label=lbl, color=c, **kwargs)
+                target_ax.set_xticks(x_pos)
+                target_ax.set_xticklabels(levels)
+            else:
+                for lbl, model, c in zip(midlist.labels, midlist.items, cols):
+                    if t in model.terms():
+                        df = model.main_effects(t)
+                        x_arr = _series_x_numeric(df[t])
+                        y_vals = df[".effect"].to_numpy(dtype=float)
+                        if intercept:
+                            y_vals = y_vals + _model_intercept_scalar(model)
+                        target_ax.plot(x_arr, y_vals, label=lbl, color=c, **kwargs)
             if not intercept:
                 target_ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
             target_ax.set_xlabel(t)
             target_ax.set_ylabel("effect")
             if ylim is not None:
                 target_ax.set_ylim(ylim)
-            if show_discrete_legend and not use_cbar:
+            if not use_cbar:
                 target_ax.legend(frameon=False)
                 _apply_legend_mpl(target_ax, legend)
 
-        if len(term_list) == 1:
+        def _draw_one_term_series(target_ax, t: str) -> None:
+            enc_t = first._encoder(tag=t, order=1)
+            dfs = []
+            x_idx_list = []
+            for idx, model in enumerate(midlist.items):
+                if t in model.terms():
+                    df_m = model.main_effects(t).copy()
+                    y_vals = df_m[".effect"].to_numpy(dtype=float)
+                    if intercept:
+                        y_vals = y_vals + _model_intercept_scalar(model)
+                    df_m[".y"] = y_vals
+                    df_m[".x_model"] = float(x_vals[idx])
+                    dfs.append(df_m)
+                    x_idx_list.append(idx)
+            if not dfs:
+                return
+            combined = pd.concat(dfs, ignore_index=True)
+            if enc_t.type == "factor":
+                levels = list(dict.fromkeys(combined[t].astype(str).tolist()))
+                th_q = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+                f_cols = th_q.palette(len(levels))
+                for lv, fc in zip(levels, f_cols):
+                    sub = combined[combined[t].astype(str) == lv].sort_values(".x_model")
+                    target_ax.plot(sub[".x_model"], sub[".y"], label=lv, color=fc, **kwargs)
+                if not hide_legend:
+                    target_ax.legend(title=t, frameon=False)
+                    _apply_legend_mpl(target_ax, legend)
+            else:
+                combined[".feat_num"] = _series_x_numeric(combined[t])
+                fvals = combined[".feat_num"].to_numpy(dtype=float)
+                fmin, fmax = float(np.nanmin(fvals)), float(np.nanmax(fvals))
+                if fmin == fmax:
+                    fmax = fmin + 1.0
+                norm_f = Normalize(vmin=fmin, vmax=fmax)
+                th_s = _resolve_theme(theme if theme is not None else "neon", "sequential")
+                cmap_f = th_s.to_cmap()
+                for feat_val, grp in combined.groupby(".feat_num", sort=True):
+                    grp_s = grp.sort_values(".x_model")
+                    target_ax.plot(grp_s[".x_model"], grp_s[".y"], color=cmap_f(norm_f(float(feat_val))), **kwargs)
+                if not hide_legend:
+                    sm_f = ScalarMappable(norm=norm_f, cmap=cmap_f)
+                    sm_f.set_array([])
+                    target_ax.figure.colorbar(sm_f, ax=target_ax, label=t)
+            if not intercept:
+                target_ax.axhline(0.0, color="#808080", linestyle="--", linewidth=0.8)
+            if not labels_numeric:
+                target_ax.set_xticks(x_vals)
+                target_ax.set_xticklabels(midlist.labels)
+            target_ax.set_xlabel("model")
+            target_ax.set_ylabel("effect")
+            if ylim is not None:
+                target_ax.set_ylim(ylim)
+
+        if len(plottable_terms) == 1:
             ax = _get_ax(ax)
-            _draw_one_term(ax, term_list[0])
-            if use_cbar and not hide_legend:
-                sm = ScalarMappable(norm=norm, cmap=cmap)
-                sm.set_array([])
-                ax.figure.colorbar(sm, ax=ax)
+            if eff_style == "series":
+                _draw_one_term_series(ax, plottable_terms[0])
+            else:
+                _draw_one_term_basic(ax, plottable_terms[0])
+                if use_cbar and not hide_legend:
+                    sm = ScalarMappable(norm=norm, cmap=cmap)
+                    sm.set_array([])
+                    ax.figure.colorbar(sm, ax=ax)
             return ax
 
-        n = len(term_list)
+        n = len(plottable_terms)
         nc = min(max(1, ncols), n)
         nr = ceil(n / nc)
         fig, axes_grid = plt.subplots(nr, nc, figsize=(4.8 * nc, 3.8 * nr), squeeze=False)
         flat_axes = axes_grid.ravel()
-        for i, t in enumerate(term_list):
-            _draw_one_term(flat_axes[i], t, show_discrete_legend=True)
+        for i, t in enumerate(plottable_terms):
+            if eff_style == "series":
+                _draw_one_term_series(flat_axes[i], t)
+            else:
+                _draw_one_term_basic(flat_axes[i], t)
         for j in range(n, len(flat_axes)):
             flat_axes[j].set_visible(False)
         fig.tight_layout()
-        if use_cbar and not hide_legend:
+        if eff_style == "basic" and use_cbar and not hide_legend:
             sm = ScalarMappable(norm=norm, cmap=cmap)
             sm.set_array([])
             fig.colorbar(sm, ax=flat_axes[:n].tolist())
@@ -1240,6 +1334,7 @@ def plot_midlist(
             if not labels_numeric:
                 ax.set_xticks(x_vals)
                 ax.set_xticklabels(midlist.labels)
+            ax.set_xlabel("model")
             ax.set_ylabel(val_col)
             ax.legend(frameon=False)
             _apply_legend_mpl(ax, legend)
@@ -1264,6 +1359,7 @@ def plot_midlist(
             if not labels_numeric:
                 ax.set_xticks(x_vals)
                 ax.set_xticklabels(midlist.labels)
+            ax.set_xlabel("model")
             ax.set_ylabel("effect")
             ax.legend(frameon=False)
             _apply_legend_mpl(ax, legend)
@@ -1277,6 +1373,46 @@ def plot_midlist(
 
     if isinstance(first, MIDConditional):
         ax = _get_ax(ax)
+        if eff_style == "series":
+            dfs = []
+            for idx, obj in enumerate(midlist.items):
+                pd_curve = obj.conditional.groupby(obj.variable, as_index=False)["yhat"].mean()
+                pd_curve[".x_model"] = float(x_vals[idx])
+                dfs.append(pd_curve)
+            combined = pd.concat(dfs, ignore_index=True)
+            vcol = first.variable
+            if pd.api.types.is_numeric_dtype(combined[vcol]) and not pd.api.types.is_bool_dtype(combined[vcol]):
+                fvals = combined[vcol].to_numpy(dtype=float)
+                fmin, fmax = float(np.nanmin(fvals)), float(np.nanmax(fvals))
+                if fmin == fmax:
+                    fmax = fmin + 1.0
+                norm_f = Normalize(vmin=fmin, vmax=fmax)
+                th_s = _resolve_theme(theme if theme is not None else "neon", "sequential")
+                cmap_f = th_s.to_cmap()
+                for fv, grp in combined.groupby(vcol, sort=True):
+                    grp_s = grp.sort_values(".x_model")
+                    ax.plot(grp_s[".x_model"], grp_s["yhat"], color=cmap_f(norm_f(float(fv))), **kwargs)
+                if not hide_legend:
+                    sm_f = ScalarMappable(norm=norm_f, cmap=cmap_f)
+                    sm_f.set_array([])
+                    ax.figure.colorbar(sm_f, ax=ax, label=vcol)
+            else:
+                levels = list(dict.fromkeys(combined[vcol].astype(str).tolist()))
+                th_q = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+                f_cols = th_q.palette(len(levels))
+                for lv, fc in zip(levels, f_cols):
+                    sub = combined[combined[vcol].astype(str) == lv].sort_values(".x_model")
+                    ax.plot(sub[".x_model"], sub["yhat"], label=lv, color=fc, **kwargs)
+                if not hide_legend:
+                    ax.legend(title=vcol, frameon=False)
+                    _apply_legend_mpl(ax, legend)
+            if not labels_numeric:
+                ax.set_xticks(x_vals)
+                ax.set_xticklabels(midlist.labels)
+            ax.set_xlabel("model")
+            ax.set_ylabel("mean yhat")
+            return ax
+
         for lbl, obj, c in zip(midlist.labels, midlist.items, cols):
             pd_curve = obj.conditional.groupby(obj.variable, as_index=False)["yhat"].mean()
             ax.plot(pd_curve[obj.variable], pd_curve["yhat"], label=lbl, color=c, linewidth=2.0, **kwargs)
@@ -1717,7 +1853,7 @@ def plotnine_midlist(
     )
 
     if isinstance(first, (MIDRegressor, _MIDTargetView)):
-        term_list = _resolve_plot_terms(first, terms=terms)
+        term_list = [t for t in _resolve_plot_terms(first, terms=terms) if ":" not in t]
         ylim = None
         if isinstance(limits, (tuple, list, np.ndarray)):
             ylim = (float(limits[0]), float(limits[1]))
@@ -1725,7 +1861,7 @@ def plotnine_midlist(
             vals = []
             for t in term_list:
                 for m in midlist.items:
-                    if t in m.terms() and ":" not in t:
+                    if t in m.terms():
                         df_t = m.main_effects(t)
                         y_col = ".effect" if ".effect" in df_t.columns else ".effect_0"
                         v = df_t[y_col].to_numpy(dtype=float)
@@ -1742,22 +1878,38 @@ def plotnine_midlist(
         for t in term_list:
             dfs = []
             for idx, (lbl, m) in enumerate(zip(midlist.labels, midlist.items)):
-                if t in m.terms() and ":" not in t:
+                if t in m.terms():
                     df_t = m.main_effects(t).copy()
                     if ".effect" not in df_t.columns and ".effect_0" in df_t.columns:
                         df_t[".effect"] = df_t[".effect_0"]
                     if intercept:
                         df_t[".effect"] = df_t[".effect"].to_numpy(dtype=float) + _model_intercept_scalar(m)
                     df_t["model"] = lbl
-                    if use_cbar:
-                        df_t[".level"] = float(x_vals[idx])
+                    df_t[".level"] = float(x_vals[idx])
                     dfs.append(df_t)
             if not dfs:
                 continue
             df = pd.concat(dfs, ignore_index=True)
             df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
             enc_t = first._encoder(tag=t, order=1)
-            if enc_t.type == "factor":
+
+            if eff_style == "series":
+                if enc_t.type == "factor":
+                    p = (
+                        p9.ggplot(df, p9.aes(x=".level", y=".effect", color=t, group=t))
+                        + _safe_geom(p9.geom_line, **kwargs)
+                        + ct.scale_color_theme(theme or "ukiyoe")
+                        + p9.labs(x="model", y="effect", color=t)
+                    )
+                else:
+                    df[".feat_num"] = _series_x_numeric(df[t])
+                    p = (
+                        p9.ggplot(df, p9.aes(x=".level", y=".effect", color=".feat_num", group=".feat_num"))
+                        + _safe_geom(p9.geom_line, **kwargs)
+                        + ct.scale_color_theme(theme or "neon")
+                        + p9.labs(x="model", y="effect", color=t)
+                    )
+            elif enc_t.type == "factor":
                 if use_cbar:
                     p = (
                         p9.ggplot(df, p9.aes(x=t, y=".effect", fill=".level", group="model"))
@@ -1816,7 +1968,7 @@ def plotnine_midlist(
                 p9.ggplot(df, p9.aes(x=".level", y="value", color="term"))
                 + _safe_geom(p9.geom_line, size=1.1, **kwargs)
                 + ct.scale_color_theme(theme or "ukiyoe")
-                + p9.labs(x="", y=val_col, color="term")
+                + p9.labs(x="model", y=val_col, color="term")
             )
             return _apply_legend_p9(p, legend)
         order = merged.mean(axis=1).sort_values(ascending=True).index.tolist()
@@ -1850,7 +2002,7 @@ def plotnine_midlist(
                 + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
                 + _safe_geom(p9.geom_line, size=1.1, **kwargs)
                 + ct.scale_color_theme(theme or "ukiyoe")
-                + p9.labs(x="", y="effect", color="term")
+                + p9.labs(x="model", y="effect", color="term")
             )
             return _apply_legend_p9(p, legend)
         order = merged.abs().max(axis=1).sort_values(ascending=True).index.tolist()
@@ -1871,24 +2023,39 @@ def plotnine_midlist(
         for idx, (lbl, obj) in enumerate(zip(midlist.labels, midlist.items)):
             pd_curve = obj.conditional.groupby(obj.variable, as_index=False)["yhat"].mean()
             pd_curve["model"] = lbl
-            if use_cbar:
-                pd_curve[".level"] = float(x_vals[idx])
+            pd_curve[".level"] = float(x_vals[idx])
             dfs.append(pd_curve)
         df = pd.concat(dfs, ignore_index=True)
         df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
-        if use_cbar:
+        vcol = first.variable
+        if eff_style == "series":
+            if pd.api.types.is_numeric_dtype(df[vcol]) and not pd.api.types.is_bool_dtype(df[vcol]):
+                p = (
+                    p9.ggplot(df, p9.aes(x=".level", y="yhat", color=vcol, group=vcol))
+                    + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+                    + ct.scale_color_theme(theme or "neon")
+                    + p9.labs(x="model", y="mean yhat", color=vcol)
+                )
+            else:
+                p = (
+                    p9.ggplot(df, p9.aes(x=".level", y="yhat", color=vcol, group=vcol))
+                    + _safe_geom(p9.geom_line, size=1.1, **kwargs)
+                    + ct.scale_color_theme(theme or "ukiyoe")
+                    + p9.labs(x="model", y="mean yhat", color=vcol)
+                )
+        elif use_cbar:
             p = (
-                p9.ggplot(df, p9.aes(x=first.variable, y="yhat", color=".level", group="model"))
+                p9.ggplot(df, p9.aes(x=vcol, y="yhat", color=".level", group="model"))
                 + _safe_geom(p9.geom_line, size=1.1, **kwargs)
                 + ct.scale_color_theme(theme or "neon")
-                + p9.labs(x=first.variable, y="mean yhat", color="level")
+                + p9.labs(x=vcol, y="mean yhat", color="level")
             )
         else:
             p = (
-                p9.ggplot(df, p9.aes(x=first.variable, y="yhat", color="model"))
+                p9.ggplot(df, p9.aes(x=vcol, y="yhat", color="model"))
                 + _safe_geom(p9.geom_line, size=1.1, **kwargs)
                 + ct.scale_color_theme(theme or "ukiyoe")
-                + p9.labs(x=first.variable, y="mean yhat", color="model")
+                + p9.labs(x=vcol, y="mean yhat", color="model")
             )
         return _apply_legend_p9(p, legend)
 
