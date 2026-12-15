@@ -447,5 +447,26 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertAlmostEqual(float(pd_c.loc[pd_c["x1"] == ref_val, "yhat"].iloc[0]), 0.0, places=6)
         plt.close("all")
 
+        # 9. Legend position / visibility control
+        ax_leg_none = brk.plot(legend="none")
+        self.assertIsNone(ax_leg_none.get_legend())
+        ax_leg_false = brk.plot(legend=False)
+        self.assertIsNone(ax_leg_false.get_legend())
+        ax_leg_tl = exp_asym.sensitivity().plot(legend="topleft")
+        self.assertIsNotNone(ax_leg_tl.get_legend())
+        self.assertEqual(ax_leg_tl.get_legend()._loc, 2)  # upper left
+        ax_leg_bot = exp_asym.conditional("x1").plot(legend="bottom")
+        self.assertIsNotNone(ax_leg_bot.get_legend())
+        plt.close("all")
+
+        # 10. Sensitivity correlation matrix & style='correlation'
+        sen_asym = exp_asym.sensitivity()
+        self.assertTrue(np.allclose(np.diag(sen_asym.correlation.to_numpy()), 1.0))
+        ax_corr = sen_asym.plot(style="correlation")
+        corr_img = ax_corr.images[0]
+        self.assertIsInstance(corr_img.norm, TwoSlopeNorm)
+        self.assertEqual((corr_img.norm.vmin, corr_img.norm.vcenter, corr_img.norm.vmax), (-1.0, 0.0, 1.0))
+        plt.close("all")
+
 if __name__ == "__main__":
     unittest.main()

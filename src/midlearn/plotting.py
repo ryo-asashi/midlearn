@@ -38,6 +38,69 @@ def _make_color_norm(th: ct.colortheme, vals: np.ndarray, vcenter: float, ylim: 
         return TwoSlopeNorm(vmin=vmin_eff, vcenter=vcenter, vmax=vmax_eff)
     return Normalize(vmin=dmin, vmax=dmax)
 
+
+def _apply_legend_mpl(ax, legend: str | bool | None):
+    if legend is None or legend is True:
+        return
+    leg = ax.get_legend()
+    if legend is False or (isinstance(legend, str) and legend.lower() == "none"):
+        if leg is not None:
+            leg.remove()
+        return
+    if leg is None:
+        return
+    pos = str(legend).lower().strip()
+    handles = leg.legend_handles if hasattr(leg, "legend_handles") else leg.legendHandles
+    labels = [t.get_text() for t in leg.get_texts()]
+    title_txt = leg.get_title().get_text() if leg.get_title() else None
+    loc_map = {
+        "topleft": ("upper left", None),
+        "topright": ("upper right", None),
+        "bottomleft": ("lower left", None),
+        "bottomright": ("lower right", None),
+        "top": ("lower center", (0.5, 1.02)),
+        "bottom": ("upper center", (0.5, -0.18)),
+        "left": ("center right", (-0.18, 0.5)),
+        "right": ("center left", (1.02, 0.5)),
+    }
+    if pos not in loc_map:
+        raise ValueError(
+            f"Invalid legend position '{legend}'. Choose from 'top', 'bottom', 'left', 'right', "
+            "'topleft', 'topright', 'bottomleft', 'bottomright', 'none', or False."
+        )
+    loc, bbox = loc_map[pos]
+    ncol = len(labels) if pos in ("top", "bottom") and len(labels) <= 4 else 1
+    kw = {"loc": loc, "frameon": False, "ncol": ncol}
+    if title_txt:
+        kw["title"] = title_txt
+    if bbox is not None:
+        kw["bbox_to_anchor"] = bbox
+    leg.remove()
+    ax.legend(handles, labels, **kw)
+
+
+def _apply_legend_p9(p, legend: str | bool | None):
+    if legend is None or legend is True:
+        return p
+    if legend is False or (isinstance(legend, str) and legend.lower() == "none"):
+        return p + p9.theme(legend_position="none")
+    pos = str(legend).lower().strip()
+    if pos in ("top", "bottom", "left", "right"):
+        return p + p9.theme(legend_position=pos)
+    inside_map = {
+        "topleft": ((0.02, 0.98), (0.0, 1.0)),
+        "topright": ((0.98, 0.98), (1.0, 1.0)),
+        "bottomleft": ((0.02, 0.02), (0.0, 0.0)),
+        "bottomright": ((0.98, 0.02), (1.0, 0.0)),
+    }
+    if pos in inside_map:
+        xy, just = inside_map[pos]
+        return p + p9.theme(legend_position=xy, legend_justification=just)
+    raise ValueError(
+        f"Invalid legend position '{legend}'. Choose from 'top', 'bottom', 'left', 'right', "
+        "'topleft', 'topright', 'bottomleft', 'bottomright', 'none', or False."
+    )
+
 from . import colortheme as ct
 from .options import get_option
 from . import utils
@@ -364,6 +427,7 @@ def plot_effect(
     target: int | None = None,
     limits: tuple[float, float] | Literal["auto"] | None = "auto",
     ncols: int = 3,
+    legend: str | bool | None = None,
     ax=None,
     **kwargs,
 ):
@@ -412,7 +476,7 @@ def plot_effect(
         target=target,
     )
     if len(term_list) == 1:
-        return _plot_single_effect_mpl(
+        res_ax = _plot_single_effect_mpl(
             estimator=estimator,
             term=term_list[0],
             style=style,
@@ -428,6 +492,8 @@ def plot_effect(
             ax=ax,
             **kwargs,
         )
+        _apply_legend_mpl(res_ax, legend)
+        return res_ax
 
     n = len(term_list)
     nc = min(max(1, ncols), n)
@@ -453,6 +519,7 @@ def plot_effect(
             ax=sub_ax,
             **kwargs,
         )
+        _apply_legend_mpl(sub_ax, legend)
         axes.append(sub_ax)
     fig.tight_layout()
     return np.asarray(axes, dtype=object)
@@ -499,6 +566,7 @@ def plot_importance(
     theme: str | ct.colortheme | None = None,
     terms: list[str] | None = None,
     max_nterms: int | None = 30,
+    legend: str | bool | None = None,
     ax=None,
     **kwargs,
 ):
@@ -595,6 +663,7 @@ def plot_importance(
             ax.boxplot(data_boxes, vert=False, tick_labels=sel, **kwargs)
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.set_xlabel("effect")
+    _apply_legend_mpl(ax, legend)
     return ax
 
 
@@ -630,6 +699,7 @@ def plot_breakdown(
     max_nterms: int | None = 15,
     others: str = "others",
     connectors: bool | dict = True,
+    legend: str | bool | None = None,
     ax=None,
     **kwargs,
 ):
@@ -677,6 +747,7 @@ def plot_breakdown(
         legend_handles.append(Patch(facecolor=neg_col, label="negative"))
     if legend_handles:
         ax.legend(handles=legend_handles, frameon=False)
+    _apply_legend_mpl(ax, legend)
     ax.margins(x=0.08)
     return ax
 
@@ -718,6 +789,7 @@ def plot_conditional(
     reference: int = 0,
     points: bool = True,
     sample: list[Any] | None = None,
+    legend: str | bool | None = None,
     ax=None,
     **kwargs,
 ):
@@ -739,21 +811,41 @@ def plot_conditional(
     ax.set_xlabel(variable)
     ax.set_ylabel(yvar)
     ax.legend(frameon=False)
+    _apply_legend_mpl(ax, legend)
     return ax
 
 
 def plot_sensitivity(
     sensitivity: MIDSensitivity,
-    style: Literal["barplot", "heatmap"] = "barplot",
+    style: Literal["barplot", "heatmap", "correlation"] = "barplot",
     theme: str | ct.colortheme | None = None,
     max_nterms: int | None = 20,
+    legend: str | bool | None = None,
     ax=None,
     **kwargs,
 ):
     """Plot Sensitivity Indices."""
-    style = utils.match_arg(style, ["barplot", "heatmap"])
+    style = utils.match_arg(style, ["barplot", "heatmap", "correlation"])
     df = sensitivity.sensitivity.copy()
     ax = _get_ax(ax)
+    if style == "correlation":
+        corr_df = sensitivity.correlation
+        if max_nterms is not None and len(corr_df) > max_nterms:
+            sel = df["term"].head(max_nterms).tolist()
+            corr_df = corr_df.loc[sel, sel]
+        labels = corr_df.columns.tolist()
+        mat = corr_df.to_numpy(dtype=float)
+        th = _resolve_theme(theme if theme is not None else "azurerose", "diverging")
+        hm_kwargs = dict(kwargs)
+        if "norm" not in hm_kwargs and "vmin" not in hm_kwargs and "vmax" not in hm_kwargs:
+            hm_kwargs["norm"] = _make_color_norm(th, mat, vcenter=0.0, ylim=(-1.0, 1.0))
+        im = ax.imshow(mat, cmap=th.to_cmap(), aspect="auto", **hm_kwargs)
+        plt.colorbar(im, ax=ax, label="correlation")
+        ax.set_xticks(range(len(labels)))
+        ax.set_xticklabels(labels, rotation=45, ha="right")
+        ax.set_yticks(range(len(labels)))
+        ax.set_yticklabels(labels)
+        return ax
     if style == "heatmap":
         imp_like = df[["term", "order", "total"]].rename(columns={"total": "importance"})
         vars_u = _sorted_heatmap_vars(imp_like)
@@ -791,6 +883,7 @@ def plot_sensitivity(
     ax.set_yticklabels(df_plot["term"])
     ax.set_xlabel("Sensitivity Index")
     ax.legend(frameon=False)
+    _apply_legend_mpl(ax, legend)
     return ax
 
 
@@ -800,6 +893,7 @@ def plot_midlist(
     theme: str | ct.colortheme | None = None,
     limits: tuple[float, float] | Literal["auto"] | None = "auto",
     ncols: int = 3,
+    legend: str | bool | None = None,
     ax=None,
     **kwargs,
 ):
@@ -850,6 +944,7 @@ def plot_midlist(
             if ylim is not None:
                 target_ax.set_ylim(ylim)
             target_ax.legend(frameon=False)
+            _apply_legend_mpl(target_ax, legend)
 
         if len(term_list) == 1:
             ax = _get_ax(ax)
@@ -900,6 +995,7 @@ def plot_midlist(
         ax.set_xlabel(first.variable)
         ax.set_ylabel("mean yhat")
         ax.legend(frameon=False)
+        _apply_legend_mpl(ax, legend)
         return ax
 
     raise TypeError(f"Unsupported item type '{type(first).__name__}' in MIDList.")
@@ -1038,6 +1134,7 @@ def plotnine_effect(
     resolution: int | tuple[int, int] = 100,
     lumped: bool = True,
     limits: tuple[float, float] | Literal["auto"] | None = "auto",
+    legend: str | bool | None = None,
     **kwargs,
 ):
     """Plot MID Component Functions using plotnine."""
@@ -1068,11 +1165,12 @@ def plotnine_effect(
         )
         if resolved_limits is not None and ":" not in t and "*" not in t and "+" not in t:
             p = p + p9.coord_cartesian(ylim=resolved_limits)
+        p = _apply_legend_p9(p, legend)
         plots.append(p)
     return plots[0] if len(plots) == 1 else plots
 
 
-def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap", "boxplot"] = "barplot", theme=None, terms=None, max_nterms=30, **kwargs):
+def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap", "boxplot"] = "barplot", theme=None, terms=None, max_nterms=30, legend: str | bool | None = None, **kwargs):
     """Plot Term and Variable Importance using plotnine."""
     _require_plotnine()
     style = utils.match_arg(style, ["barplot", "heatmap", "boxplot"])
@@ -1103,7 +1201,7 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
         else:
             p = p + _safe_geom(p9.geom_boxplot, **kwargs)
         p = p + p9.coord_flip() + p9.labs(x="", y="effect")
-        return p
+        return _apply_legend_p9(p, legend)
     if style == "barplot":
         imp_df["term"] = pd.Categorical(imp_df["term"], categories=imp_df["term"].iloc[::-1], ordered=True)
         ord_cats = sorted(imp_df["order"].astype(str).unique())
@@ -1120,7 +1218,7 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
                 p = p + p9.aes(fill="order_cat") + ct.scale_fill_theme(t_obj) + p9.labs(fill="order")
             else:
                 p = p + p9.aes(fill="importance") + ct.scale_fill_theme(t_obj)
-        return p
+        return _apply_legend_p9(p, legend)
 
     vars_u = _sorted_heatmap_vars(imp_df)
     split_terms = imp_df["term"].str.split(":", expand=True)
@@ -1133,12 +1231,13 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
     df = pd.concat([df1, df2]).drop_duplicates(ignore_index=True)
     df["x"] = pd.Categorical(df["x"], categories=vars_u, ordered=True)
     df["y"] = pd.Categorical(df["y"], categories=vars_u[::-1], ordered=True)
-    return (
+    p = (
         p9.ggplot(df, p9.aes(x="x", y="y", fill="importance"))
         + _safe_geom(p9.geom_tile, **kwargs)
         + ct.scale_fill_theme(theme or "grayscale")
         + p9.labs(x="", y="", fill="importance")
     )
+    return _apply_legend_p9(p, legend)
 
 
 def plotnine_breakdown(
@@ -1149,6 +1248,7 @@ def plotnine_breakdown(
     max_nterms: int | None = 15,
     others: str = "others",
     connectors: bool | dict = True,
+    legend: str | bool | None = None,
     **kwargs,
 ):
     """Plot Prediction Breakdowns using plotnine."""
@@ -1160,7 +1260,7 @@ def plotnine_breakdown(
     if style == "barplot":
         brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
         brk_df["sign"] = np.where(brk_df["mid"] >= 0, "positive", "negative")
-        return (
+        p_bp = (
             p9.ggplot(brk_df, p9.aes(x="term", y="mid", fill="sign"))
             + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
             + _safe_geom(p9.geom_col, **kwargs)
@@ -1169,6 +1269,7 @@ def plotnine_breakdown(
             + p9.coord_flip()
             + p9.labs(x="", y="effect", fill="")
         )
+        return _apply_legend_p9(p_bp, legend)
     intercept = breakdown.intercept
     cs = np.cumsum(np.r_[intercept, brk_df["mid"].to_numpy()])
     df_wf = brk_df.iloc[::-1].reset_index(drop=True)
@@ -1197,7 +1298,7 @@ def plotnine_breakdown(
             data=conn_df,
             **conn_kw,
         )
-    return (
+    p_wf = (
         p
         + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="sign"), **kwargs)
         + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
@@ -1205,6 +1306,7 @@ def plotnine_breakdown(
         + p9.scale_y_continuous(breaks=y_pos.tolist(), labels=df_wf["term"].tolist())
         + p9.labs(x="yhat (link)", y="", fill="")
     )
+    return _apply_legend_p9(p_wf, legend)
 
 
 def plotnine_conditional(
@@ -1214,6 +1316,7 @@ def plotnine_conditional(
     reference: int = 0,
     points: bool = True,
     sample: list[Any] | None = None,
+    legend: str | bool | None = None,
     **kwargs,
 ):
     """Plot Conditional Expectations using plotnine."""
@@ -1231,20 +1334,37 @@ def plotnine_conditional(
     )
     if points:
         p = p + _safe_geom(p9.geom_point, p9.aes(x=var, y="yhat"), data=obs_df, inherit_aes=False, color="#1A1A1A", size=0.8, alpha=0.3)
-    return p + p9.labs(x=var, y="yhat")
+    return _apply_legend_p9(p + p9.labs(x=var, y="yhat"), legend)
 
 
 def plotnine_sensitivity(
     sensitivity: MIDSensitivity,
-    style: Literal["barplot", "heatmap"] = "barplot",
+    style: Literal["barplot", "heatmap", "correlation"] = "barplot",
     theme=None,
     max_nterms: int | None = 20,
+    legend: str | bool | None = None,
     **kwargs,
 ):
     """Plot Sensitivity Indices using plotnine."""
     _require_plotnine()
-    style = utils.match_arg(style, ["barplot", "heatmap"])
+    style = utils.match_arg(style, ["barplot", "heatmap", "correlation"])
     s_df = sensitivity.sensitivity.copy()
+    if style == "correlation":
+        corr_df = sensitivity.correlation
+        if max_nterms is not None and len(corr_df) > max_nterms:
+            sel = s_df["term"].head(max_nterms).tolist()
+            corr_df = corr_df.loc[sel, sel]
+        labels = corr_df.columns.tolist()
+        df_corr = corr_df.reset_index().melt(id_vars="index", var_name="x", value_name="correlation").rename(columns={"index": "y"})
+        df_corr["x"] = pd.Categorical(df_corr["x"], categories=labels, ordered=True)
+        df_corr["y"] = pd.Categorical(df_corr["y"], categories=labels[::-1], ordered=True)
+        p = (
+            p9.ggplot(df_corr, p9.aes(x="x", y="y", fill="correlation"))
+            + _safe_geom(p9.geom_tile, **kwargs)
+            + ct.scale_fill_theme(theme or "azurerose", midpoint=0.0, limits=(-1.0, 1.0))
+            + p9.labs(x="", y="", fill="correlation")
+        )
+        return _apply_legend_p9(p, legend)
     if style == "heatmap":
         imp_like = s_df[["term", "order", "total"]].rename(columns={"total": "importance"})
         vars_u = _sorted_heatmap_vars(imp_like)
@@ -1270,16 +1390,26 @@ def plotnine_sensitivity(
     order_cats = s_df["term"].iloc[::-1].tolist()
     df = s_df.melt(id_vars=["term", "order"], value_vars=["structural", "correlative"], var_name="component", value_name="index")
     df["term"] = pd.Categorical(df["term"], categories=order_cats, ordered=True)
-    return (
+    df["component"] = pd.Categorical(df["component"], categories=["structural", "correlative"], ordered=True)
+    p = (
         p9.ggplot(df, p9.aes(x="term", y="index", fill="component"))
         + _safe_geom(p9.geom_col, **kwargs)
         + p9.coord_flip()
         + ct.scale_fill_theme(theme or "ukiyoe")
         + p9.labs(x="", y="Sensitivity Index", fill="component")
     )
+    return _apply_legend_p9(p, legend)
 
 
-def plotnine_midlist(midlist: MIDList, terms: str | list[str] | None = None, theme=None, ncols: int = 3, **kwargs):
+def plotnine_midlist(
+    midlist: MIDList,
+    terms: str | list[str] | None = None,
+    theme=None,
+    limits: tuple[float, float] | Literal["auto"] | None = "auto",
+    ncols: int = 3,
+    legend: str | bool | None = None,
+    **kwargs,
+):
     """Compare MID Collection Objects using plotnine."""
     _require_plotnine()
     from .api import MIDRegressor
@@ -1289,12 +1419,15 @@ def plotnine_midlist(midlist: MIDList, terms: str | list[str] | None = None, the
             t = term_list[0]
             dfs = [m.main_effects(t).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items) if t in m.terms()]
             df = pd.concat(dfs, ignore_index=True)
-            return (
+            p = (
                 p9.ggplot(df, p9.aes(x=t, y=".effect", color="model"))
                 + _safe_geom(p9.geom_line, **kwargs)
                 + ct.scale_color_theme(theme or "ukiyoe")
                 + p9.labs(x=t, y="effect", color="model")
             )
+            if isinstance(limits, (tuple, list, np.ndarray)):
+                p = p + p9.coord_cartesian(ylim=(float(limits[0]), float(limits[1])))
+            return _apply_legend_p9(p, legend)
         dfs = []
         for t in term_list:
             for lbl, m in zip(midlist.labels, midlist.items):
@@ -1305,11 +1438,22 @@ def plotnine_midlist(midlist: MIDList, terms: str | list[str] | None = None, the
                     dfs.append(sub)
         df = pd.concat(dfs, ignore_index=True)
         df["term"] = pd.Categorical(df["term"], categories=term_list, ordered=True)
-        return (
+        ylim = None
+        if isinstance(limits, (tuple, list, np.ndarray)):
+            ylim = (float(limits[0]), float(limits[1]))
+        elif limits == "auto" and not df.empty:
+            vmin = float(df[".effect"].min())
+            vmax = float(df[".effect"].max())
+            pad = 0.05 * (vmax - vmin) if vmax > vmin else 0.1
+            ylim = (vmin - pad, vmax + pad)
+        p = (
             p9.ggplot(df, p9.aes(x="x", y=".effect", color="model"))
             + _safe_geom(p9.geom_line, **kwargs)
-            + p9.facet_wrap("~term", scales="free", ncol=min(ncols, len(term_list)))
+            + p9.facet_wrap("~term", scales="free_x" if ylim is not None else "free", ncol=min(ncols, len(term_list)))
             + ct.scale_color_theme(theme or "ukiyoe")
             + p9.labs(x="", y="effect", color="model")
         )
+        if ylim is not None:
+            p = p + p9.coord_cartesian(ylim=ylim)
+        return _apply_legend_p9(p, legend)
     raise TypeError("plotnine_midlist currently supports MIDList of MIDRegressor.")

@@ -1075,25 +1075,34 @@ class MIDSensitivity:
         eta_c = M_c.sum(axis=1)
         total_var = float(np.sum(w * (eta_c ** 2)))
 
+        cov = (M_c * w[:, None]).T @ M_c
         if total_var <= 0:
             su = np.zeros(M_c.shape[1], dtype=float)
             sc = np.zeros(M_c.shape[1], dtype=float)
             s = np.zeros(M_c.shape[1], dtype=float)
         else:
-            cov = (M_c * w[:, None]).T @ M_c
             var_k = np.diag(cov)
             cov_total_k = cov.sum(axis=1)
             su = var_k / total_var
             sc = (cov_total_k - var_k) / total_var
             s = cov_total_k / total_var
 
+        sd = np.sqrt(np.maximum(np.diag(cov), 0.0))
+        denom = np.outer(sd, sd)
+        corr = np.divide(cov, denom, out=np.zeros_like(cov), where=denom > 0)
+        np.fill_diagonal(corr, np.where(sd > 0, 1.0, 0.0))
+        cols_eval = list(df_eval.columns)
+        corr_df = pd.DataFrame(corr, index=cols_eval, columns=cols_eval)
+
         self.sensitivity = pd.DataFrame({
-            "term": list(df_eval.columns),
+            "term": cols_eval,
             "order": orders,
             "structural": su,
             "correlative": sc,
             "total": s,
         }).sort_values("total", ascending=False, ignore_index=True)
+        term_order = self.sensitivity["term"].tolist()
+        self.correlation = corr_df.loc[term_order, term_order]
         self.total_variance = total_var
 
     def terms(self) -> list[str]:
