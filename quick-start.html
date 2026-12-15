@@ -96,7 +96,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">midlearn</span>
 
 <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">400</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">2000</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
     <span class="s2">"x1"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">),</span>
     <span class="s2">"x2"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">),</span>
@@ -122,7 +122,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Train shape: (300, 4), Test shape: (100, 4)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Train shape: (300, 4), Test shape: (1700, 4)
 </pre></div>
 </div>
 </div>
@@ -136,8 +136,7 @@
     <span class="n">blackbox_model</span><span class="p">,</span>
     <span class="n">params_main</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
     <span class="n">params_inter</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
-    <span class="n">interactions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">centering</span><span class="o">=</span><span class="s2">"orthogonal"</span><span class="p">,</span>
+    <span class="n">interactions</span><span class="o">=</span><span class="kc">True</span>
 <span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="n">explainer</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">max_terms</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>
@@ -148,14 +147,14 @@
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MIDRegressor(link='identity', terms=10 [main=4, inter=6])
   Uninterpreted ratio: 0.0000
-  Intercept: 0.3487
+  Intercept: 0.4178
   Top terms (RMSE importance):
-    x1: 1.45
-    x1:x2: 1.438
-    x2: 1.051
-    segment: 0.4353
-    x3: 0.4072
-Test Fidelity R2: 0.9376
+    x1: 1.251
+    x1:x2: 1.051
+    x2: 0.7006
+    segment: 0.4505
+    x3: 0.2846
+Test Fidelity R2: 0.9563
 </pre></div>
 </div>
 </div>
@@ -175,7 +174,7 @@ Test Fidelity R2: 0.9376
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/a6fc7b6a41b288191fe3503f4771a614e2bbbdf4221fc5a23942db1409ee613d.png" src="_images/a6fc7b6a41b288191fe3503f4771a614e2bbbdf4221fc5a23942db1409ee613d.png" />
+<img alt="_images/ed9a5fb78510ac9a70f008a701c9a4cb7ef742552b9d696b4c508bb4339a2e29.png" src="_images/ed9a5fb78510ac9a70f008a701c9a4cb7ef742552b9d696b4c508bb4339a2e29.png" />
 </div>
 </div>
 </section>
@@ -200,7 +199,7 @@ Test Fidelity R2: 0.9376
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/e1ee9491995d8e7552eec53cec3aefe89264a72c67f09e83195be7dbf356e7e4.png" src="_images/e1ee9491995d8e7552eec53cec3aefe89264a72c67f09e83195be7dbf356e7e4.png" />
+<img alt="_images/cb472d9c835957b6b5ac81911bef33c45c2ddf06a6b3832a6bab9cdd0b16c737.png" src="_images/cb472d9c835957b6b5ac81911bef33c45c2ddf06a6b3832a6bab9cdd0b16c737.png" />
 </div>
 </div>
 </section>
@@ -213,11 +212,15 @@ Test Fidelity R2: 0.9376
 <span class="n">explainer</span><span class="o">.</span><span class="n">breakdown</span><span class="p">(</span><span class="n">X_test</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 <span class="n">explainer</span><span class="o">.</span><span class="n">conditional</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">X_test</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 
+<span class="n">explainer_lin</span> <span class="o">=</span> <span class="n">midlearn</span><span class="o">.</span><span class="n">MIDExplainer</span><span class="p">(</span>
+    <span class="n">blackbox_model</span><span class="p">,</span>
+    <span class="n">params_main</span><span class="o">=</span><span class="mi">2</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
 <span class="n">models</span> <span class="o">=</span> <span class="n">midlearn</span><span class="o">.</span><span class="n">MIDList</span><span class="p">({</span>
     <span class="s2">"Full"</span><span class="p">:</span> <span class="n">explainer</span><span class="p">,</span>
-    <span class="s2">"Main Only"</span><span class="p">:</span> <span class="n">explainer</span><span class="o">.</span><span class="n">subset</span><span class="p">([</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">,</span> <span class="s2">"x3"</span><span class="p">,</span> <span class="s2">"segment"</span><span class="p">]),</span>
+    <span class="s2">"Linear"</span><span class="p">:</span> <span class="n">explainer_lin</span><span class="p">,</span>
 <span class="p">})</span>
-<span class="n">models</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">term</span><span class="o">=</span><span class="s2">"x1"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+<span class="n">models</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">terms</span><span class="o">=</span><span class="s2">"x1"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
 
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
@@ -225,7 +228,7 @@ Test Fidelity R2: 0.9376
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/b594013dedbbbad5e14e3a6a81aaa0afc48e870ac8c5c9f1351939cd95556153.png" src="_images/b594013dedbbbad5e14e3a6a81aaa0afc48e870ac8c5c9f1351939cd95556153.png" />
+<img alt="_images/150f82366209727179a68c532c4b8ff7a4e3bddd4cd05da0a6c71627933873e3.png" src="_images/150f82366209727179a68c532c4b8ff7a4e3bddd4cd05da0a6c71627933873e3.png" />
 </div>
 </div>
 </section>
