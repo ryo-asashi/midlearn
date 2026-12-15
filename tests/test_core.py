@@ -655,7 +655,7 @@ class TestMidlearnNative(unittest.TestCase):
 
         # 1. scikit-survival style: unique_times_ + predict_survival_function -> list of callables
         class DummySksurv:
-            unique_times_ = np.linspace(0.0, 10.0, 50)
+            unique_times_ = np.linspace(0.5, 10.0, 50)
 
             def predict_survival_function(self, X_in):
                 x1v = X_in["x1"].to_numpy()
