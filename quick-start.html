@@ -522,14 +522,14 @@ Test Fidelity R2: 0.9989
 <div class="cell_input docutils container">
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
 <span class="n">explainer</span><span class="o">.</span><span class="n">importance</span><span class="p">()</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"term"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"highlight?which=2"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">explainer</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"term"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"shiki"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/a79577466566e882f4b5e56d4497a172167c527e1cff0a051497a90ff4ce3e07.png" src="_images/a79577466566e882f4b5e56d4497a172167c527e1cff0a051497a90ff4ce3e07.png" />
+<img alt="_images/b01cbf7f15b95ab0533b09edcde42445b07b16994f8435627e0beb1dfe7f1c65.png" src="_images/b01cbf7f15b95ab0533b09edcde42445b07b16994f8435627e0beb1dfe7f1c65.png" />
 </div>
 </div>
 </section>
@@ -583,7 +583,7 @@ Test Fidelity R2: 0.9989
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/dadb90a952bb34800aff8fc2dc415df45cb2e97ff05cd27fa67482f7302e277f.png" src="_images/dadb90a952bb34800aff8fc2dc415df45cb2e97ff05cd27fa67482f7302e277f.png" />
+<img alt="_images/ea8b732a80ee98bf13d8e7c200815bb72b26cb22a529b4c284b3017b03a0c615.png" src="_images/ea8b732a80ee98bf13d8e7c200815bb72b26cb22a529b4c284b3017b03a0c615.png" />
 </div>
 </div>
 </section>
@@ -593,6 +593,56 @@ Test Fidelity R2: 0.9989
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">explainer</span><span class="o">.</span><span class="n">plotnine</span><span class="p">(</span><span class="s2">"x1:x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"azurerose"</span><span class="p">)</span>
 <span class="n">explainer</span><span class="o">.</span><span class="n">shapley</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">style</span><span class="o">=</span><span class="s2">"beeswarm"</span><span class="p">)</span>
 </pre></div>
+</div>
+</section>
+<section id="survival-analysis-with-survmidexplainer">
+<h2>Survival Analysis with <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code><a class="headerlink" href="#survival-analysis-with-survmidexplainer" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code> wraps survival models such as <code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code>’s <code class="docutils literal notranslate"><span class="pre">RandomSurvivalForest</span></code> (<code class="docutils literal notranslate"><span class="pre">predict_survival_function</span></code>) and decomposes the predicted survival probability matrix $S(t \mid X)$ across time points in one shot.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sksurv.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_gbsg2</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sksurv.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomSurvivalForest</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sksurv.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneHotEncoder</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">midlearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurvMIDExplainer</span>
+
+<span class="n">X_raw</span><span class="p">,</span> <span class="n">y_surv</span> <span class="o">=</span> <span class="n">load_gbsg2</span><span class="p">()</span>
+<span class="n">X</span> <span class="o">=</span> <span class="n">OneHotEncoder</span><span class="p">()</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_raw</span><span class="p">)</span>
+
+<span class="n">rsf</span> <span class="o">=</span> <span class="n">RandomSurvivalForest</span><span class="p">(</span>
+    <span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">min_samples_leaf</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y_surv</span><span class="p">)</span>
+
+<span class="n">surv_mid</span> <span class="o">=</span> <span class="n">SurvMIDExplainer</span><span class="p">(</span>
+    <span class="n">rsf</span><span class="p">,</span>
+    <span class="n">params_main</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span>
+    <span class="n">params_inter</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+    <span class="n">interactions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fidelity R^2: </span><span class="si">{</span><span class="n">surv_mid</span><span class="o">.</span><span class="n">fidelity_score</span><span class="p">(</span><span class="n">X</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Fidelity R^2: 0.9241
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">surv_mid</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">terms</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"pnodes"</span><span class="p">,</span> <span class="s2">"progrec"</span><span class="p">],</span> <span class="n">style</span><span class="o">=</span><span class="s2">"series"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s1">'cividis'</span><span class="p">,</span> <span class="n">intercept</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="n">surv_mid</span><span class="o">.</span><span class="n">importance</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s1">'variable'</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="_images/9c67403645d364265d18d747ee22fc6dcfb19425a76884045ef90c8105da668e.png" src="_images/9c67403645d364265d18d747ee22fc6dcfb19425a76884045ef90c8105da668e.png" />
+<img alt="_images/f94fedcfae9d561f7e2fffd3857456287b2fddb3ce9fee11407224910b452e7a.png" src="_images/f94fedcfae9d561f7e2fffd3857456287b2fddb3ce9fee11407224910b452e7a.png" />
+</div>
 </div>
 </section>
 </section>
@@ -649,6 +699,7 @@ Test Fidelity R2: 0.9989
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#main-effects-2d-heatmap-3d-surface-persp">3. Main Effects, 2D Heatmap &amp; 3D Surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#local-breakdowns-conditional-expectations-midlist">4. Local Breakdowns, Conditional Expectations &amp; <code class="docutils literal notranslate"><span class="pre">MIDList</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-plotnine-shap-integrations">5. Optional <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">shap</span></code> Integrations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#survival-analysis-with-survmidexplainer">Survival Analysis with <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code></a></li>
 </ul>
   </nav></div>
 
