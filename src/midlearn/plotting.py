@@ -18,7 +18,25 @@ if TYPE_CHECKING:
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
+from matplotlib.colors import Normalize, TwoSlopeNorm
+
+
+def _make_color_norm(th: ct.colortheme, vals: np.ndarray, vcenter: float, ylim: tuple[float, float] | None = None):
+    if ylim is not None:
+        dmin, dmax = float(ylim[0]), float(ylim[1])
+    else:
+        dmin = float(np.nanmin(vals))
+        dmax = float(np.nanmax(vals))
+    if not np.isfinite(dmin) or not np.isfinite(dmax):
+        dmin, dmax = vcenter - 1.0, vcenter + 1.0
+    if dmin == dmax:
+        dmin -= 1.0
+        dmax += 1.0
+    if th.theme_type == "diverging":
+        vmin_eff = dmin if dmin < vcenter else vcenter - 1e-12
+        vmax_eff = dmax if dmax > vcenter else vcenter + 1e-12
+        return TwoSlopeNorm(vmin=vmin_eff, vcenter=vcenter, vmax=vmax_eff)
+    return Normalize(vmin=dmin, vmax=dmax)
 
 from . import colortheme as ct
 from .options import get_option
@@ -261,11 +279,7 @@ def _plot_single_effect_mpl(
         ax = _get_ax(ax)
         th = _resolve_theme(theme, "diverging")
         vcenter = b_val if intercept else 0.0
-        if ylim is not None:
-            half = max(abs(ylim[0] - vcenter), abs(ylim[1] - vcenter)) or 1.0
-        else:
-            half = float(np.max(np.abs(vals - vcenter))) or 1.0
-        sc_kwargs = {"norm": TwoSlopeNorm(vmin=vcenter - half, vcenter=vcenter, vmax=vcenter + half)}
+        sc_kwargs = {"norm": _make_color_norm(th, vals, vcenter, ylim)}
         xv = xenc.transform(df_d[xtag], lumped=lumped).codes if xety == "factor" else df_d[xtag].to_numpy(dtype=float)
         yv = yenc.transform(df_d[ytag], lumped=lumped).codes if yety == "factor" else df_d[ytag].to_numpy(dtype=float)
         sc = ax.scatter(xv, yv, c=vals, cmap=th.to_cmap(), **sc_kwargs, **kwargs)
@@ -306,11 +320,7 @@ def _plot_single_effect_mpl(
     X_mesh, Y_mesh = np.meshgrid(xval, yval)
     th = _resolve_theme(theme, "diverging")
     vcenter = b_val if intercept else 0.0
-    if ylim is not None:
-        half = max(abs(ylim[0] - vcenter), abs(ylim[1] - vcenter)) or 1.0
-    else:
-        half = float(np.max(np.abs(Z - vcenter))) or 1.0
-    color_kwargs = {"norm": TwoSlopeNorm(vmin=vcenter - half, vcenter=vcenter, vmax=vcenter + half)}
+    color_kwargs = {"norm": _make_color_norm(th, Z, vcenter, ylim)}
 
     if style == "surface":
         ax = _get_ax(ax, is_3d=True)
@@ -527,7 +537,16 @@ def plot_importance(
     elif style == "boxplot":
         sel = imp_df["term"].tolist()[::-1]
         data_boxes = [importance.predictions[t].to_numpy() for t in sel]
-        ax.boxplot(data_boxes, vert=False, tick_labels=sel, **kwargs)
+        if theme is not None:
+            th = _resolve_theme(theme, "qualitative")
+            cols = th.palette(len(sel))
+            pa = kwargs.pop("patch_artist", True)
+            bp = ax.boxplot(data_boxes, vert=False, tick_labels=sel, patch_artist=pa, **kwargs)
+            if pa:
+                for patch, col in zip(bp["boxes"], cols):
+                    patch.set_facecolor(col)
+        else:
+            ax.boxplot(data_boxes, vert=False, tick_labels=sel, **kwargs)
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.set_xlabel("effect")
     return ax
@@ -574,7 +593,15 @@ def plot_breakdown(
         widths = brk_df["mid"].to_numpy()[::-1]
         y_pos = np.arange(len(df_plot))
         ax.axvline(intercept, color="#666666", linestyle="--", linewidth=0.9)
-        ax.axvline(float(cs[-1]), color="#333333", linestyle=":", linewidth=0.9)
+        if len(y_pos) > 1:
+            ax.vlines(
+                cs[1:-1][::-1],
+                y_pos[:-1] + 0.325,
+                y_pos[1:] - 0.325,
+                color="#808080",
+                linestyle=":",
+                linewidth=0.9,
+            )
         ax.barh(y_pos, widths, left=starts, color=colors, height=0.65, **kwargs)
         ax.set_yticks(y_pos)
         ax.set_yticklabels(df_plot["term"])
@@ -953,10 +980,18 @@ def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "he
         p = (
             p9.ggplot(df_box, p9.aes(x="term", y="effect"))
             + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
-            + _safe_geom(p9.geom_boxplot, **kwargs)
-            + p9.coord_flip()
-            + p9.labs(x="", y="effect")
         )
+        if theme is not None:
+            t_obj = ct.colortheme(theme)
+            cols = t_obj.palette(len(sel))
+            p = (
+                p
+                + _safe_geom(p9.geom_boxplot, p9.aes(fill="term"), show_legend=False, **kwargs)
+                + p9.scale_fill_manual(values=cols)
+            )
+        else:
+            p = p + _safe_geom(p9.geom_boxplot, **kwargs)
+        p = p + p9.coord_flip() + p9.labs(x="", y="effect")
         return p
     if style == "barplot":
         imp_df["term"] = pd.Categorical(imp_df["term"], categories=imp_df["term"].iloc[::-1], ordered=True)
@@ -1014,9 +1049,25 @@ def plotnine_breakdown(breakdown: MIDBreakdown, style: Literal["waterfall", "bar
     th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
     pos_col, neg_col = th.palette(2)
     df_wf["sign"] = np.where(df_wf["mid"] >= 0, "positive", "negative")
-    return (
+    p = (
         p9.ggplot(df_wf)
         + _safe_geom(p9.geom_vline, xintercept=intercept, linetype="dashed", color="#666666")
+    )
+    if len(y_pos) > 1:
+        conn_df = pd.DataFrame({
+            "x": cs[1:-1][::-1],
+            "y1": y_pos[:-1] + 0.35,
+            "y2": y_pos[1:] - 0.35,
+        })
+        p = p + _safe_geom(
+            p9.geom_segment,
+            p9.aes(x="x", xend="x", y="y1", yend="y2"),
+            data=conn_df,
+            linetype="dotted",
+            color="#808080",
+        )
+    return (
+        p
         + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="sign"), **kwargs)
         + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
         + p9.scale_y_continuous(breaks=y_pos.tolist(), labels=df_wf["term"].tolist())

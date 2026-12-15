@@ -154,6 +154,8 @@ class colortheme:
                 self._opts = {**def_opts, **q_opts}
                 self._colors = list(reversed(cols)) if is_rev else list(cols)
                 self.type = theme_type or mode_override or default_type
+                if default_type == "qualitative" and self.type in ("sequential", "diverging") and "ramp.steps" not in self._opts and len(self._colors) >= 2:
+                    self._opts["ramp.steps"] = len(self._colors)
             else:
                 import matplotlib as mpl
                 cmap = mpl.colormaps.get_cmap(base)
@@ -215,8 +217,11 @@ class colortheme:
         """Return a matplotlib Colormap object for seamless integration."""
         alpha = self._opts.get("alpha")
         if self.type == "qualitative":
-            return ListedColormap([to_rgba(c) for c in self.palette(max(len(self._colors), 8))], name=self.name)
-        cols = [to_rgba(c) for c in self.ramp(np.linspace(0.0, 1.0, n))]
+            n_q = len(self._colors) if len(self._colors) > 0 else 8
+            return ListedColormap([to_rgba(c) for c in self.palette(n_q)], name=self.name)
+        steps = self._opts.get("ramp.steps")
+        n_eff = int(steps) if steps is not None and int(steps) >= 2 else n
+        cols = [to_rgba(c) for c in self.ramp(np.linspace(0.0, 1.0, n_eff))]
         if alpha is not None:
             cols = [(r, g, b, float(alpha)) for r, g, b, _ in cols]
         return ListedColormap(cols, name=self.name)

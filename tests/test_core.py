@@ -353,5 +353,56 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(set(c_sub.keys()), {"x1", "x1:x2"})
 
 
+    def test_colortheme_steps_diverging_boxplot_and_waterfall_connectors(self):
+        from matplotlib.colors import Normalize, TwoSlopeNorm, to_hex
+
+        # 1. Qualitative ukiyoe to_cmap() preserves exact 6 colors (no 8-color interpolation)
+        t_uk = colortheme("ukiyoe")
+        cm_uk = t_uk.to_cmap()
+        self.assertEqual(cm_uk.N, 6)
+        self.assertEqual([to_hex(c).upper() for c in cm_uk.colors], [c.upper() for c in t_uk.palette(6)])
+
+        # 2. ukiyoe@seq & steps respect ramp.steps in both ramp() and to_cmap()
+        t_uk_s = colortheme("ukiyoe@seq")
+        self.assertEqual(t_uk_s.theme_type, "sequential")
+        self.assertEqual(t_uk_s.to_cmap().N, 6)
+        self.assertEqual(colortheme("steps").to_cmap().N, 11)
+        self.assertEqual(colortheme("azurerose?ramp.steps=5").to_cmap().N, 5)
+
+        # 3. Asymmetric diverging norm preserves vmin/vmax around vcenter; sequential uses Normalize
+        fn_asym = lambda df: 3.0 * df["x1"].to_numpy() + 0.5 * (df["x2"].to_numpy() ** 2) + 0.2 * df["x1"].to_numpy() * df["x2"].to_numpy()
+        df_asym = pd.DataFrame({
+            "x1": np.linspace(-0.5, 2.5, 100),
+            "x2": np.linspace(-1.0, 2.0, 100),
+        })
+        exp_asym = MIDExplainer(fn_asym, params_main=6, params_inter=6, interactions=True).fit(df_asym)
+        ax_div = exp_asym.plot("x1:x2", main_effects=True, theme="azurerose")
+        norm_div = ax_div.collections[0].norm
+        self.assertIsInstance(norm_div, TwoSlopeNorm)
+        self.assertNotAlmostEqual(norm_div.vcenter - norm_div.vmin, norm_div.vmax - norm_div.vcenter, places=2)
+        ax_seq = exp_asym.plot("x1:x2", main_effects=True, theme="ukiyoe@seq")
+        norm_seq = ax_seq.collections[0].norm
+        self.assertIsInstance(norm_seq, Normalize)
+        self.assertNotIsInstance(norm_seq, TwoSlopeNorm)
+
+        # 4. imp.plot(style="boxplot", theme=...) applies theme colors to boxes
+        imp = exp_asym.importance()
+        ax_bp = imp.plot(style="boxplot", theme="ukiyoe")
+        self.assertEqual(len(ax_bp.patches), len(imp.importance))
+        expected_cols = colortheme("ukiyoe").palette(len(imp.importance))
+        actual_cols = [to_hex(p.get_facecolor()).upper() for p in ax_bp.patches]
+        self.assertEqual(actual_cols, [c.upper() for c in expected_cols])
+
+        # 5. breakdown.plot() keeps only intercept axvline and draws connector vlines between bars
+        brk = exp_asym.breakdown(row=0)
+        ax_wf = brk.plot()
+        # Only 1 full-height vertical line (intercept) in ax.lines
+        self.assertEqual(len(ax_wf.lines), 1)
+        self.assertAlmostEqual(float(ax_wf.lines[0].get_xdata()[0]), brk.intercept, places=6)
+        # Connector vlines stored in collections (1 LineCollection with n_bars - 1 segments)
+        self.assertGreaterEqual(len(ax_wf.collections), 1)
+        self.assertEqual(len(ax_wf.collections[0].get_segments()), len(brk.breakdown) - 1)
+        plt.close("all")
+
 if __name__ == "__main__":
     unittest.main()
