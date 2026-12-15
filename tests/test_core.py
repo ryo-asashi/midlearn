@@ -431,6 +431,13 @@ class TestMidlearnNative(unittest.TestCase):
         # 7. breakdown legend, solid default connectors, and customizable connectors
         ax_wf_ai = brk.plot(theme="ai")
         self.assertIsNotNone(ax_wf_ai.get_legend())
+        cs_chk = np.cumsum(np.r_[brk.intercept, brk.breakdown["mid"].to_numpy()])
+        xlim_lo, xlim_hi = ax_wf_ai.get_xlim()
+        self.assertLess(xlim_lo, float(np.min(cs_chk)))
+        self.assertGreater(xlim_hi, float(np.max(cs_chk)))
+        segs = ax_wf_ai.collections[0].get_segments()
+        self.assertAlmostEqual(float(segs[0][0, 1]), -0.325, places=6)
+        self.assertAlmostEqual(float(segs[0][1, 1]), 1.325, places=6)
         ls_arr = ax_wf_ai.collections[0].get_linestyle()
         self.assertEqual(len(ls_arr), 1)
         ax_wf_custom = brk.plot(theme="ai", connectors={"linestyle": "--", "color": "#000000"})

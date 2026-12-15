@@ -722,23 +722,31 @@ def plot_breakdown(
         y_pos = np.arange(len(df_plot))
         ax.axvline(intercept, color="#666666", linestyle="--", linewidth=0.9)
         if connectors and len(y_pos) > 1:
-            conn_kw = {"color": "#666666", "linestyle": "-", "linewidth": 0.9}
+            conn_kw = {"color": "#666666", "linestyle": "-", "linewidth": 0.9, "zorder": 1}
             if isinstance(connectors, dict):
                 conn_kw.update(connectors)
             ax.vlines(
                 cs[1:-1][::-1],
-                y_pos[:-1] + 0.325,
-                y_pos[1:] - 0.325,
+                y_pos[:-1] - 0.325,
+                y_pos[1:] + 0.325,
                 **conn_kw,
             )
-        ax.barh(y_pos, widths, left=starts, color=colors, height=0.65, **kwargs)
+        ax.barh(y_pos, widths, left=starts, color=colors, height=0.65, zorder=2, **kwargs)
         ax.set_yticks(y_pos)
         ax.set_yticklabels(df_plot["term"])
         ax.set_xlabel("yhat (link)")
+        x_lo = float(min(np.min(cs), intercept))
+        x_hi = float(max(np.max(cs), intercept))
     else:
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
         ax.barh(df_plot["term"], df_plot["mid"], color=colors, **kwargs)
         ax.set_xlabel("effect")
+        x_lo = float(min(0.0, df_plot["mid"].min()))
+        x_hi = float(max(0.0, df_plot["mid"].max()))
+
+    span = x_hi - x_lo
+    pad = 0.08 * span if span > 0 else 0.5
+    ax.set_xlim(x_lo - pad, x_hi + pad)
 
     legend_handles = []
     if (df_plot["mid"] >= 0).any():
@@ -748,7 +756,6 @@ def plot_breakdown(
     if legend_handles:
         ax.legend(handles=legend_handles, frameon=False)
     _apply_legend_mpl(ax, legend)
-    ax.margins(x=0.08)
     return ax
 
 
@@ -1167,7 +1174,7 @@ def plotnine_effect(
             p = p + p9.coord_cartesian(ylim=resolved_limits)
         p = _apply_legend_p9(p, legend)
         plots.append(p)
-    return plots[0] if len(plots) == 1 else plots
+    return plots if (isinstance(terms, (list, tuple)) or len(plots) > 1) else plots[0]
 
 
 def plotnine_importance(importance: MIDImportance, style: Literal["barplot", "heatmap", "boxplot"] = "barplot", theme=None, terms=None, max_nterms=30, legend: str | bool | None = None, **kwargs):
@@ -1286,8 +1293,8 @@ def plotnine_breakdown(
     if connectors and len(y_pos) > 1:
         conn_df = pd.DataFrame({
             "x": cs[1:-1][::-1],
-            "y1": y_pos[:-1] + 0.35,
-            "y2": y_pos[1:] - 0.35,
+            "y1": y_pos[:-1] - 0.35,
+            "y2": y_pos[1:] + 0.35,
         })
         conn_kw = {"linetype": "solid", "color": "#666666", "size": 0.6}
         if isinstance(connectors, dict):
@@ -1406,7 +1413,6 @@ def plotnine_midlist(
     terms: str | list[str] | None = None,
     theme=None,
     limits: tuple[float, float] | Literal["auto"] | None = "auto",
-    ncols: int = 3,
     legend: str | bool | None = None,
     **kwargs,
 ):
@@ -1415,45 +1421,50 @@ def plotnine_midlist(
     from .api import MIDRegressor
     if len(midlist) > 0 and isinstance(midlist[0], MIDRegressor):
         term_list = _resolve_plot_terms(midlist[0], terms=terms)
-        if len(term_list) == 1:
-            t = term_list[0]
-            dfs = [m.main_effects(t).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items) if t in m.terms()]
-            df = pd.concat(dfs, ignore_index=True)
-            p = (
-                p9.ggplot(df, p9.aes(x=t, y=".effect", color="model"))
-                + _safe_geom(p9.geom_line, **kwargs)
-                + ct.scale_color_theme(theme or "ukiyoe")
-                + p9.labs(x=t, y="effect", color="model")
-            )
-            if isinstance(limits, (tuple, list, np.ndarray)):
-                p = p + p9.coord_cartesian(ylim=(float(limits[0]), float(limits[1])))
-            return _apply_legend_p9(p, legend)
-        dfs = []
-        for t in term_list:
-            for lbl, m in zip(midlist.labels, midlist.items):
-                if t in m.terms() and ":" not in t:
-                    sub = m.main_effects(t).rename(columns={t: "x"})[["x", ".effect"]].copy()
-                    sub["term"] = t
-                    sub["model"] = lbl
-                    dfs.append(sub)
-        df = pd.concat(dfs, ignore_index=True)
-        df["term"] = pd.Categorical(df["term"], categories=term_list, ordered=True)
         ylim = None
         if isinstance(limits, (tuple, list, np.ndarray)):
             ylim = (float(limits[0]), float(limits[1]))
-        elif limits == "auto" and not df.empty:
-            vmin = float(df[".effect"].min())
-            vmax = float(df[".effect"].max())
-            pad = 0.05 * (vmax - vmin) if vmax > vmin else 0.1
-            ylim = (vmin - pad, vmax + pad)
-        p = (
-            p9.ggplot(df, p9.aes(x="x", y=".effect", color="model"))
-            + _safe_geom(p9.geom_line, **kwargs)
-            + p9.facet_wrap("~term", scales="free_x" if ylim is not None else "free", ncol=min(ncols, len(term_list)))
-            + ct.scale_color_theme(theme or "ukiyoe")
-            + p9.labs(x="", y="effect", color="model")
-        )
-        if ylim is not None:
-            p = p + p9.coord_cartesian(ylim=ylim)
-        return _apply_legend_p9(p, legend)
+        elif limits == "auto" and len(term_list) > 1:
+            vals = []
+            for t in term_list:
+                for m in midlist.items:
+                    if t in m.terms() and ":" not in t:
+                        v = m.main_effects(t)[".effect"].to_numpy(dtype=float)
+                        if len(v) > 0:
+                            vals.extend([float(np.nanmin(v)), float(np.nanmax(v))])
+            if vals:
+                vmin, vmax = min(vals), max(vals)
+                pad = 0.05 * (vmax - vmin) if vmax > vmin else 0.1
+                ylim = (vmin - pad, vmax + pad)
+
+        plots = []
+        for t in term_list:
+            dfs = [m.main_effects(t).assign(model=lbl) for lbl, m in zip(midlist.labels, midlist.items) if t in m.terms() and ":" not in t]
+            if not dfs:
+                continue
+            df = pd.concat(dfs, ignore_index=True)
+            df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
+            enc_t = midlist[0]._encoder(tag=t, order=1)
+            if enc_t.type == "factor":
+                p = (
+                    p9.ggplot(df, p9.aes(x=t, y=".effect", fill="model"))
+                    + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+                    + _safe_geom(p9.geom_col, position="dodge", **kwargs)
+                    + ct.scale_fill_theme(theme or "ukiyoe")
+                    + p9.labs(x=t, y="effect", fill="model")
+                )
+            else:
+                p = (
+                    p9.ggplot(df, p9.aes(x=t, y=".effect", color="model"))
+                    + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+                    + _safe_geom(p9.geom_line, **kwargs)
+                    + ct.scale_color_theme(theme or "ukiyoe")
+                    + p9.labs(x=t, y="effect", color="model")
+                )
+            if ylim is not None:
+                p = p + p9.coord_cartesian(ylim=ylim)
+            plots.append(_apply_legend_p9(p, legend))
+        if not plots:
+            raise ValueError("No plottable 1D terms found in MIDList.")
+        return plots if (isinstance(terms, (list, tuple)) or len(plots) > 1) else plots[0]
     raise TypeError("plotnine_midlist currently supports MIDList of MIDRegressor.")
