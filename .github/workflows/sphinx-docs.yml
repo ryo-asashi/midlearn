@@ -20,14 +20,14 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.x'
+          python-version: '3.12'
 
       # Python Dependencies
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[all]"
-          pip install sphinx sphinx-rtd-theme myst-nb lightgbm
+          pip install -e ".[all,docs]"
+          pip install lightgbm
 
       # Build
       - name: Build Sphinx Documentation
@@ -40,6 +40,6 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4.5.0
         with:
-          clean: false
+          clean: true
           branch: gh-pages
           folder: docs/build/html
