@@ -495,3 +495,45 @@ if _HAS_PLOTNINE:
         """British-spelling alias for :class:`scale_color_theme_c`."""
 
         pass
+
+
+def register_colormaps(prefix: str = "", overwrite: bool = False) -> list[str]:
+    """Register built-in ``colortheme`` palettes into ``matplotlib.colormaps``.
+
+    Automatically invoked when ``midlearn`` is imported so built-in themes
+    (e.g., ``'ukiyoe'``, ``'azurerose'``, ``'kasane'``, ``'ai'``, ``'neon'``)
+    and their ``'_r'`` reversed counterparts can be passed directly to
+    Matplotlib, pandas, and seaborn ``cmap=`` arguments.
+
+    Parameters
+    ----------
+    prefix : str, default=''
+        Optional prefix prepended to registered colormap names.
+    overwrite : bool, default=False
+        Whether to overwrite existing colormaps with the same name.
+
+    Returns
+    -------
+    list of str
+        Names of colormaps registered during this call.
+    """
+    import matplotlib as mpl
+
+    registered: list[str] = []
+    for name in _BUILTIN_THEMES:
+        reg_name = f"{prefix}{name}"
+        if overwrite or reg_name not in mpl.colormaps:
+            cmap = colortheme(name).to_cmap()
+            cmap.name = reg_name
+            mpl.colormaps.register(cmap, name=reg_name, force=overwrite)
+            registered.append(reg_name)
+        rev_name = f"{reg_name}_r"
+        if overwrite or rev_name not in mpl.colormaps:
+            cmap_rev = colortheme(f"{name}_r").to_cmap()
+            cmap_rev.name = rev_name
+            mpl.colormaps.register(cmap_rev, name=rev_name, force=overwrite)
+            registered.append(rev_name)
+    return registered
+
+
+register_colormaps()

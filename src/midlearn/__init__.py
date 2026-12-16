@@ -31,6 +31,7 @@ from .plotting import (
 )
 from .colortheme import (
     colortheme,
+    register_colormaps,
     scale_color_theme,
     scale_colour_theme,
     scale_fill_theme,
@@ -62,6 +63,7 @@ __all__ = [
     "plot_sensitivity",
     "plot_midlist",
     "colortheme",
+    "register_colormaps",
     "scale_color_theme",
     "scale_colour_theme",
     "scale_fill_theme",

@@ -59,7 +59,7 @@ class TestMidlearnNative(unittest.TestCase):
                 r2 = 1.0 - np.sum((self.y - preds) ** 2) / np.sum((self.y - np.mean(self.y)) ** 2)
                 self.assertGreater(r2, 0.97, f"Low R2={r2} for mode={mode}, method={method}")
 
-                fm = reg.fitted_matrix
+                fm = pd.DataFrame(reg.predict_terms(self.X), columns=reg.terms_)
                 for col in fm.columns:
                     self.assertAlmostEqual(float(fm[col].mean()), 0.0, places=5)
 
@@ -693,6 +693,39 @@ class TestMidlearnNative(unittest.TestCase):
         fn_exp = SurvMIDExplainer(object(), times=[1, 2, 3], predict_fn=fn3, params_main=6).fit(X_sub)
         self.assertEqual(fn_exp.target_names_, ["1", "2", "3"])
 
+
+
+    def test_v022_lightweight_and_cmap_registration(self):
+        import matplotlib as mpl
+        from midlearn import register_colormaps
+
+        # 1. fitted_matrix_ / fitted_values_ / residuals_ are not stored
+        reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
+        for attr in ("fitted_matrix_", "fitted_values_", "residuals_", "fitted_matrix", "fitted_values", "residuals"):
+            self.assertFalse(hasattr(reg, attr), f"Unexpected attribute {attr}")
+        self.assertIsNotNone(reg._train_X_)
+        self.assertIsNotNone(reg.importance())
+
+        # 2. store_train_data=False drops _train_X_ and weights_
+        reg_lean = MIDRegressor(params_main=6, interactions=False, store_train_data=False).fit(self.X, self.y)
+        self.assertIsNone(reg_lean._train_X_)
+        self.assertIsNone(reg_lean.weights_)
+        self.assertIn("Uninterpreted ratio:", reg_lean.summary())
+        with self.assertRaises(ValueError):
+            reg_lean.importance()
+        with self.assertRaises(ValueError):
+            reg_lean.breakdown(row=0)
+        imp_with_data = reg_lean.importance(data=self.X)
+        self.assertIsNotNone(imp_with_data)
+        bd_with_data = reg_lean.breakdown(data=self.X, row=0)
+        self.assertIsNotNone(bd_with_data)
+
+        # 3. Auto-registered colormaps in matplotlib.colormaps
+        for cmap_name in ("ukiyoe", "ukiyoe_r", "azurerose", "azurerose_r", "kasane", "ai", "shiki", "bluescale"):
+            self.assertIn(cmap_name, mpl.colormaps)
+        registered = register_colormaps(prefix="mid_", overwrite=True)
+        self.assertIn("mid_ukiyoe", registered)
+        self.assertIn("mid_ukiyoe", mpl.colormaps)
 
 if __name__ == "__main__":
     unittest.main()

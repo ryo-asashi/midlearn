@@ -112,6 +112,11 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         :class:`NumericEncoder` or :class:`FactorEncoder` instances.
     feature_names : list of str or None, default=None
         Feature names to assign when ``X`` is a NumPy array without column names.
+    store_train_data : bool, default=True
+        Whether to retain the training design DataFrame ``X`` and sample weights
+        so post-hoc methods (e.g., ``importance()``, ``conditional()``) can be
+        called with ``data=None``. Set to ``False`` for minimal memory footprint
+        and strict scikit-learn serialization behavior.
     verbose : int, default=0
         Verbosity level (scikit-learn style: ``0`` silent, ``>=1`` progress messages).
     """
@@ -132,6 +137,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
+        store_train_data: bool = True,
         verbose: int = 0,
     ):
         self.params_main = params_main
@@ -148,6 +154,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self.method = method
         self.encoders = encoders
         self.feature_names = feature_names
+        self.store_train_data = store_train_data
         self.verbose = verbose
 
     def _parse_basis(self) -> tuple[Literal["linear", "constant"], Literal["linear", "constant"]]:
@@ -261,20 +268,17 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
 
         self.intercept_ = sol.intercept
         self.coefs_ = sol.coefs
-        self.weights_ = w_arr
-        self._train_X_ = X_df
+        self.weights_ = w_arr if self.store_train_data else None
+        self._train_X_ = X_df if self.store_train_data else None
 
         if self.n_outputs_ == 1:
-            term_cols = {b.term: b.X @ self.coefs_[b.term] for b in blocks}
-            self.fitted_matrix_ = pd.DataFrame(term_cols, index=X_df.index)
-            eta_hat = self.intercept_ + self.fitted_matrix_.sum(axis=1).to_numpy()
+            term_sum = sum((b.X @ self.coefs_[b.term] for b in blocks), np.zeros(len(X_df), dtype=float))
+            eta_hat = self.intercept_ + term_sum
         else:
             term_sum = sum((b.X @ self.coefs_[b.term] for b in blocks), np.zeros_like(y_work))
-            self.fitted_matrix_ = None
             eta_hat = self.intercept_[None, :] + term_sum
 
-        self.fitted_values_ = self.link_.inverse(eta_hat)
-        self.residuals_ = y_work - eta_hat
+        fitted_vals = self.link_.inverse(eta_hat)
 
         w_mean_work = np.average(y_work, axis=0, weights=w_arr)
         ss_tot_work = float(np.sum(w_arr[:, None] * (y_work - w_mean_work) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_work - w_mean_work) ** 2))
@@ -286,7 +290,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         else:
             w_mean_resp = np.average(y_arr, axis=0, weights=w_arr)
             ss_tot_resp = float(np.sum(w_arr[:, None] * (y_arr - w_mean_resp) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_arr - w_mean_resp) ** 2))
-            ss_res_resp = float(np.sum(w_arr[:, None] * (y_arr - self.fitted_values_) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_arr - self.fitted_values_) ** 2))
+            ss_res_resp = float(np.sum(w_arr[:, None] * (y_arr - fitted_vals) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_arr - fitted_vals) ** 2))
             ratio_resp = ss_res_resp / ss_tot_resp if ss_tot_resp > 0 else 0.0
             self.ratio_ = {"working": ratio_work, "response": ratio_resp}
 
@@ -439,8 +443,6 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         sub = copy.copy(self)
         sub.terms_ = [t for t in self.terms_ if t in expanded]
         sub.coefs_ = {t: self.coefs_[t] for t in sub.terms_}
-        if self.fitted_matrix_ is not None:
-            sub.fitted_matrix_ = self.fitted_matrix_[sub.terms_].copy()
         return sub
 
     def _reframe(self, data: pd.DataFrame) -> pd.DataFrame:
@@ -536,10 +538,11 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         ]
         if self.n_outputs_ == 1:
             lines.append(f"  Intercept: {self.intercept_:.4g}")
-            imp = self.importance().importance.head(max_terms)
-            lines.append("  Top terms (RMSE importance):")
-            for _, row in imp.iterrows():
-                lines.append(f"    {row['term']}: {row['importance']:.4g}")
+            if self._train_X_ is not None:
+                imp = self.importance().importance.head(max_terms)
+                lines.append("  Top terms (RMSE importance):")
+                for _, row in imp.iterrows():
+                    lines.append(f"    {row['term']}: {row['importance']:.4g}")
         return "\n".join(lines)
 
     def __repr__(self) -> str:
@@ -559,7 +562,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             f"<div><strong>MIDRegressor</strong> "
             f"(link=<code>{self.link_.name}</code>, ratio=<code>{ratio_str}</code>)</div>"
         )
-        if self.n_outputs_ == 1:
+        if self.n_outputs_ == 1 and self._train_X_ is not None:
             imp_html = self.importance().importance.head(10).to_html(index=False)
             return header + imp_html
         return header
@@ -574,20 +577,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         check_is_fitted(self)
         return self.weights_
 
-    @property
-    def fitted_matrix(self) -> pd.DataFrame | None:
-        check_is_fitted(self)
-        return self.fitted_matrix_
 
-    @property
-    def fitted_values(self) -> np.ndarray:
-        check_is_fitted(self)
-        return self.fitted_values_
-
-    @property
-    def residuals(self) -> np.ndarray:
-        check_is_fitted(self)
-        return self.residuals_
 
     @property
     def ratio(self):
@@ -975,6 +965,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
+        store_train_data: bool = True,
         verbose: int = 0,
     ):
         self.estimator = estimator
@@ -1000,6 +991,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
             method=method,
             encoders=encoders,
             feature_names=feature_names,
+            store_train_data=store_train_data,
             verbose=verbose,
         )
 
@@ -1106,6 +1098,7 @@ class SurvMIDExplainer(MIDExplainer):
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
+        store_train_data: bool = True,
         verbose: int = 0,
     ):
         self.times = times
@@ -1128,6 +1121,7 @@ class SurvMIDExplainer(MIDExplainer):
             method=method,
             encoders=encoders,
             feature_names=feature_names,
+            store_train_data=store_train_data,
             verbose=verbose,
         )
 
@@ -1245,10 +1239,15 @@ class MIDImportance:
         weights: np.ndarray | None = None,
     ):
         check_is_fitted(estimator)
-        eval_df = estimator._train_X_ if data is None else estimator._validate_X(data)
+        if data is None:
+            if estimator._train_X_ is None:
+                raise ValueError("`data` must be provided when the estimator was fitted with `store_train_data=False`.")
+            eval_df = estimator._train_X_
+        else:
+            eval_df = estimator._validate_X(data)
         if weights is not None:
             w = np.asarray(weights, dtype=float)
-        elif data is None:
+        elif data is None and estimator.weights_ is not None:
             w = np.asarray(estimator.weights_, dtype=float)
         else:
             w = np.ones(len(eval_df), dtype=float)
@@ -1344,7 +1343,12 @@ class MIDBreakdown:
         if kwargs:
             raise TypeError(f"Unexpected keyword argument(s): {', '.join(kwargs.keys())}")
         check_is_fitted(estimator)
-        src = estimator._train_X_ if data is None else estimator._validate_X(data)
+        if data is None:
+            if estimator._train_X_ is None:
+                raise ValueError("`data` must be provided when the estimator was fitted with `store_train_data=False`.")
+            src = estimator._train_X_
+        else:
+            src = estimator._validate_X(data)
         row_idx = 0 if rows is None else int(rows)
         one_row = src.iloc[[row_idx]].copy()
 
@@ -1427,7 +1431,12 @@ class MIDConditional:
         check_is_fitted(estimator)
         if variable not in estimator.feature_names_in_:
             raise ValueError(f"Variable '{variable}' not found in fitted features.")
-        obs_src = (estimator._train_X_ if data is None else estimator._validate_X(data)).copy()
+        if data is None:
+            if estimator._train_X_ is None:
+                raise ValueError("`data` must be provided when the estimator was fitted with `store_train_data=False`.")
+            obs_src = estimator._train_X_.copy()
+        else:
+            obs_src = estimator._validate_X(data).copy()
         obs_src = obs_src.reset_index(drop=True)
         if max_obs is not None and len(obs_src) > max_obs:
             idx_sub = np.linspace(0, len(obs_src) - 1, int(max_obs), dtype=int)
@@ -1524,10 +1533,15 @@ class MIDSensitivity:
         weights: np.ndarray | None = None,
     ):
         check_is_fitted(estimator)
-        eval_df = estimator._train_X_ if data is None else estimator._validate_X(data)
+        if data is None:
+            if estimator._train_X_ is None:
+                raise ValueError("`data` must be provided when the estimator was fitted with `store_train_data=False`.")
+            eval_df = estimator._train_X_
+        else:
+            eval_df = estimator._validate_X(data)
         if weights is not None:
             w = np.asarray(weights, dtype=float)
-        elif data is None:
+        elif data is None and estimator.weights_ is not None:
             w = np.asarray(estimator.weights_, dtype=float)
         else:
             w = np.ones(len(eval_df), dtype=float)
