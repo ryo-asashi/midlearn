@@ -11,6 +11,7 @@ Scikit-learn API
 
    MIDRegressor
    MIDExplainer
+   SurvMIDExplainer
 
 Model Interpretation & Collections
 ----------------------------------

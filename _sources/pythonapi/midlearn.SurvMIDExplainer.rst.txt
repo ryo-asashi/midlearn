@@ -1,0 +1,58 @@
+﻿midlearn.SurvMIDExplainer
+=========================
+
+.. currentmodule:: midlearn
+
+.. autoclass:: SurvMIDExplainer
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SurvMIDExplainer.__init__
+      ~SurvMIDExplainer.as_midlist
+      ~SurvMIDExplainer.breakdown
+      ~SurvMIDExplainer.coef
+      ~SurvMIDExplainer.conditional
+      ~SurvMIDExplainer.fidelity_score
+      ~SurvMIDExplainer.fit
+      ~SurvMIDExplainer.get_metadata_routing
+      ~SurvMIDExplainer.get_params
+      ~SurvMIDExplainer.importance
+      ~SurvMIDExplainer.interaction_effects
+      ~SurvMIDExplainer.main_effects
+      ~SurvMIDExplainer.persp
+      ~SurvMIDExplainer.plot
+      ~SurvMIDExplainer.plotnine
+      ~SurvMIDExplainer.predict
+      ~SurvMIDExplainer.predict_terms
+      ~SurvMIDExplainer.score
+      ~SurvMIDExplainer.sensitivity
+      ~SurvMIDExplainer.set_fit_request
+      ~SurvMIDExplainer.set_params
+      ~SurvMIDExplainer.set_score_request
+      ~SurvMIDExplainer.shapley
+      ~SurvMIDExplainer.subset
+      ~SurvMIDExplainer.summary
+      ~SurvMIDExplainer.terms
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SurvMIDExplainer.fitted_matrix
+      ~SurvMIDExplainer.fitted_values
+      ~SurvMIDExplainer.intercept
+      ~SurvMIDExplainer.ratio
+      ~SurvMIDExplainer.residuals
+      ~SurvMIDExplainer.weights
+   
+   

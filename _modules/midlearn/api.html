@@ -1494,6 +1494,8 @@
 
 
 
+<div class="viewcode-block" id="SurvMIDExplainer">
+<a class="viewcode-back" href="../../pythonapi/midlearn.SurvMIDExplainer.html#midlearn.SurvMIDExplainer">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurvMIDExplainer</span><span class="p">(</span><span class="n">MIDExplainer</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Surrogate MID explainer for survival analysis models.</span>
 
@@ -1522,6 +1524,8 @@
 <span class="sd">        Passed to :class:`MIDExplainer` / :class:`MIDRegressor`.</span>
 <span class="sd">    """</span>
 
+<div class="viewcode-block" id="SurvMIDExplainer.__init__">
+<a class="viewcode-back" href="../../pythonapi/midlearn.SurvMIDExplainer.html#midlearn.SurvMIDExplainer.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">estimator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
@@ -1565,7 +1569,8 @@
             <span class="n">encoders</span><span class="o">=</span><span class="n">encoders</span><span class="p">,</span>
             <span class="n">feature_names</span><span class="o">=</span><span class="n">feature_names</span><span class="p">,</span>
             <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="p">)</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_subsample_times</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw_times</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">raw_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1651,7 +1656,8 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">link</span> <span class="o">=</span> <span class="s2">"identity"</span>
         <span class="n">MIDRegressor</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">sample_weight</span><span class="o">=</span><span class="n">sample_weight</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">estimator_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">estimator</span>
-        <span class="k">return</span> <span class="bp">self</span>
+        <span class="k">return</span> <span class="bp">self</span></div>
+
 
 
 <div class="viewcode-block" id="MIDImportance">
