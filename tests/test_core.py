@@ -740,5 +740,41 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertIsNotNone(ax_p)
         plt.close("all")
 
+    def test_v022_unseen_categories_and_nan_inf_filtering(self):
+        import warnings
+
+        # 1. Unseen category and NaN in FactorEncoder transform & predict
+        reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
+        enc_cat = reg._encoder("cat", order=1)
+        tr = enc_cat.transform(pd.Series(["A", "UNSEEN", np.nan]))
+        self.assertEqual(tr.iloc[0] if hasattr(tr, "iloc") else tr[0], "A")
+        self.assertTrue(pd.isna(tr[1]))
+        self.assertTrue(pd.isna(tr[2]))
+
+        B_unseen = enc_cat.encode_matrix(pd.Series(["UNSEEN", np.nan]))
+        self.assertTrue(np.allclose(B_unseen, 0.0))
+
+        X_new = self.X.iloc[:3].copy()
+        X_new["cat"] = pd.Series(["A", "UNSEEN", None], index=X_new.index)
+        preds_new = reg.predict(X_new)
+        self.assertTrue(np.all(np.isfinite(preds_new)))
+
+        # 2. NaN / inf in y and sample_weight are filtered before fitting
+        y_bad = self.y.copy()
+        y_bad[0] = np.nan
+        y_bad[1] = np.inf
+        w_bad = np.ones(len(self.y), dtype=float)
+        w_bad[2] = np.nan
+        w_bad[3] = -1.0
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter("always")
+            reg_clean = MIDRegressor(params_main=6, interactions=False).fit(self.X, y_bad, sample_weight=w_bad)
+            self.assertTrue(any("Dropped 4 observation(s)" in str(w.message) for w in rec))
+        self.assertEqual(len(reg_clean._train_X_), len(self.X) - 4)
+        self.assertTrue(np.isfinite(reg_clean.intercept_))
+
+        with self.assertRaises(ValueError):
+            MIDRegressor(params_main=6).fit(self.X.iloc[:2], np.array([np.nan, np.inf]))
+
 if __name__ == "__main__":
     unittest.main()

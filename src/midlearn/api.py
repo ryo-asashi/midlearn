@@ -183,6 +183,23 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             if len(w_arr) != len(X_df):
                 raise ValueError("sample_weight length must match y.")
 
+        y_valid = np.isfinite(y_arr) if y_arr.ndim == 1 else np.all(np.isfinite(y_arr), axis=1)
+        w_valid = np.isfinite(w_arr) & (w_arr >= 0.0)
+        valid_mask = y_valid & w_valid
+        if not np.all(valid_mask):
+            if not np.any(valid_mask):
+                raise ValueError("No valid finite observations remain after filtering NaN/inf in y or sample_weight.")
+            n_drop = int(np.sum(~valid_mask))
+            import warnings
+            warnings.warn(
+                f"Dropped {n_drop} observation(s) with non-finite y or invalid sample_weight.",
+                UserWarning,
+                stacklevel=2,
+            )
+            X_df = X_df.iloc[valid_mask].reset_index(drop=True)
+            y_arr = y_arr[valid_mask]
+            w_arr = w_arr[valid_mask]
+
         split_eff = self.split if self.split is not None else "quantile"
         centering_eff = self.centering if self.centering is not None else "orthogonal"
 

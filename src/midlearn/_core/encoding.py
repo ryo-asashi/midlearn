@@ -81,25 +81,30 @@ class NumericEncoder:
         n = len(arr)
         m = self.n_params
         B = np.zeros((n, m), dtype=float)
+        valid = ~np.isnan(arr)
+        if not np.any(valid):
+            return B
+        arr_v = arr[valid]
+        rows = np.flatnonzero(valid)
+
         if m == 1:
-            B[:, 0] = 1.0
+            B[rows, 0] = 1.0
             return B
 
         if self.basis == "linear":
-            idx = np.clip(np.searchsorted(self.knots, arr, side="right") - 1, 0, m - 2)
+            idx = np.clip(np.searchsorted(self.knots, arr_v, side="right") - 1, 0, m - 2)
             t0 = self.knots[idx]
             t1 = self.knots[idx + 1]
             denom = np.where(t1 > t0, t1 - t0, 1.0)
-            w1 = np.clip((arr - t0) / denom, 0.0, 1.0)
+            w1 = np.clip((arr_v - t0) / denom, 0.0, 1.0)
             w0 = 1.0 - w1
-            rows = np.arange(n)
             B[rows, idx] = w0
             B[rows, idx + 1] += w1
         else:
             # Step function: m bins defined by breaks of length m + 1
             inner_breaks = self.breaks[1:-1]
-            idx = np.clip(np.searchsorted(inner_breaks, arr, side="right"), 0, m - 1)
-            B[np.arange(n), idx] = 1.0
+            idx = np.clip(np.searchsorted(inner_breaks, arr_v, side="right"), 0, m - 1)
+            B[rows, idx] = 1.0
         return B
 
 
@@ -136,19 +141,29 @@ class FactorEncoder:
         return len(self.lvs)
 
     def transform(self, x: pd.Series | np.ndarray, lumped: bool = True) -> pd.Categorical:
-        s = pd.Series(x).astype(str)
+        s_raw = pd.Series(x)
+        is_na = s_raw.isna().to_numpy()
+        s = s_raw.astype(str)
         if lumped:
-            mapped = s.map(lambda v: self.mapping.get(v, self.lvs[-1]))
+            mapped = [
+                np.nan if na else self.mapping.get(v, np.nan)
+                for v, na in zip(s, is_na)
+            ]
             return pd.Categorical(mapped, categories=self.lvs, ordered=self.ordered)
-        return pd.Categorical(s, categories=self.olvs, ordered=self.ordered)
+        vals = [np.nan if na else v for v, na in zip(s, is_na)]
+        return pd.Categorical(vals, categories=self.olvs, ordered=self.ordered)
 
     def encode_matrix(self, x: pd.Series | np.ndarray) -> np.ndarray:
-        s = pd.Series(x).astype(str)
+        s_raw = pd.Series(x)
+        is_na = s_raw.isna().to_numpy()
+        s = s_raw.astype(str)
         n = len(s)
         m = self.n_params
         lv_to_idx = {lv: i for i, lv in enumerate(self.lvs)}
         B = np.zeros((n, m), dtype=float)
-        for i, val in enumerate(s):
+        for i, (val, na) in enumerate(zip(s, is_na)):
+            if na:
+                continue
             mapped = self.mapping.get(val)
             if mapped is not None and mapped in lv_to_idx:
                 B[i, lv_to_idx[mapped]] = 1.0
@@ -197,9 +212,9 @@ def make_encoder(
     """
     if _is_numeric_series(x):
         arr = np.asarray(x, dtype=float)
-        valid = arr[~np.isnan(arr)]
+        valid = arr[np.isfinite(arr)]
         if len(valid) == 0:
-            raise ValueError(f"Feature '{name}' contains only NaN values.")
+            raise ValueError(f"Feature '{name}' contains no finite values.")
         raw_uniq = np.unique(valid)
         span = max(1.0, float(raw_uniq[-1] - raw_uniq[0]))
         uniq = _dedup_sorted(raw_uniq, tol=1e-10 * span)
@@ -265,11 +280,12 @@ def make_encoder(
         ordered = False
         olvs = list(dict.fromkeys(x.dropna().astype(str).tolist()))
 
+    is_na = x.isna().to_numpy()
     s_str = x.astype(str)
     w = np.ones(len(s_str), dtype=float) if weights is None else np.asarray(weights, dtype=float)
     counts: dict[str, float] = {lv: 0.0 for lv in olvs}
-    for val, wi in zip(s_str, w):
-        if val in counts:
+    for val, wi, na in zip(s_str, w, is_na):
+        if not na and val in counts:
             counts[val] += float(wi)
 
     lump_mode = lump
