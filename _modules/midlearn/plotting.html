@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>midlearn.plotting &#8212; midlearn 0.2.1 documentation</title>
+    <title>midlearn.plotting &#8212; midlearn 0.2.2 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3ca669d2"></script>
+    <script src="../../_static/documentation_options.js?v=1c17f339"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/midlearn/plotting';</script>
@@ -49,7 +49,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.1" />
+  <meta name="docsearch:version" content="0.2.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -842,7 +842,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">plot_effect</span><span class="p">(</span>
     <span class="n">estimator</span><span class="p">:</span> <span class="n">MIDRegressor</span> <span class="o">|</span> <span class="n">MIDExplainer</span><span class="p">,</span>
     <span class="n">terms</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">style</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"effect"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">,</span> <span class="s2">"surface"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"effect"</span><span class="p">,</span>
+    <span class="n">style</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"effect"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"effect"</span><span class="p">,</span>
     <span class="n">theme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">ct</span><span class="o">.</span><span class="n">colortheme</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">intercept</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">main_effects</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
@@ -865,8 +865,8 @@
 <span class="sd">        Fitted MID model.</span>
 <span class="sd">    terms : str, list of str, or None, default=None</span>
 <span class="sd">        Term name(s) to plot. Defaults to all main effects.</span>
-<span class="sd">    style : {'effect', 'data', 'surface'}, default='effect'</span>
-<span class="sd">        Plotting style. Use ``'surface'`` for 3D perspective plots of 2-way interactions.</span>
+<span class="sd">    style : {'effect', 'data'}, default='effect'</span>
+<span class="sd">        Plotting style.</span>
 <span class="sd">    theme : str, colortheme, or None, default=None</span>
 <span class="sd">        Color theme for 2D/3D plots.</span>
 <span class="sd">    intercept : bool, default=False</span>
@@ -892,7 +892,46 @@
 <span class="sd">    ax : matplotlib.axes.Axes or None, default=None</span>
 <span class="sd">        Target Axes (single-term plots only).</span>
 <span class="sd">    """</span>
-    <span class="n">style</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">match_arg</span><span class="p">(</span><span class="n">style</span><span class="p">,</span> <span class="p">[</span><span class="s2">"effect"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">,</span> <span class="s2">"surface"</span><span class="p">])</span>
+    <span class="n">style</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">match_arg</span><span class="p">(</span><span class="n">style</span><span class="p">,</span> <span class="p">[</span><span class="s2">"effect"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">_plot_effect_impl</span><span class="p">(</span>
+        <span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">,</span>
+        <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span>
+        <span class="n">style</span><span class="o">=</span><span class="n">style</span><span class="p">,</span>
+        <span class="n">theme</span><span class="o">=</span><span class="n">theme</span><span class="p">,</span>
+        <span class="n">intercept</span><span class="o">=</span><span class="n">intercept</span><span class="p">,</span>
+        <span class="n">main_effects</span><span class="o">=</span><span class="n">main_effects</span><span class="p">,</span>
+        <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+        <span class="n">jitter</span><span class="o">=</span><span class="n">jitter</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="n">resolution</span><span class="p">,</span>
+        <span class="n">lumped</span><span class="o">=</span><span class="n">lumped</span><span class="p">,</span>
+        <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+        <span class="n">limits</span><span class="o">=</span><span class="n">limits</span><span class="p">,</span>
+        <span class="n">ncols</span><span class="o">=</span><span class="n">ncols</span><span class="p">,</span>
+        <span class="n">legend</span><span class="o">=</span><span class="n">legend</span><span class="p">,</span>
+        <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_plot_effect_impl</span><span class="p">(</span>
+    <span class="n">estimator</span><span class="p">:</span> <span class="n">MIDRegressor</span> <span class="o">|</span> <span class="n">MIDExplainer</span><span class="p">,</span>
+    <span class="n">terms</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">style</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"effect"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">,</span> <span class="s2">"surface"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"effect"</span><span class="p">,</span>
+    <span class="n">theme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">ct</span><span class="o">.</span><span class="n">colortheme</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">intercept</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">main_effects</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">jitter</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.2</span><span class="p">,</span>
+    <span class="n">resolution</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+    <span class="n">lumped</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">target</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">limits</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"auto"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
+    <span class="n">ncols</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">legend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+<span class="p">):</span>
     <span class="n">term_list</span> <span class="o">=</span> <span class="n">_resolve_plot_terms</span><span class="p">(</span><span class="n">estimator</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">)</span>
     <span class="n">resolved_limits</span> <span class="o">=</span> <span class="n">_compute_effect_limits</span><span class="p">(</span>
         <span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">,</span>
@@ -948,8 +987,7 @@
         <span class="n">_apply_legend_mpl</span><span class="p">(</span><span class="n">sub_ax</span><span class="p">,</span> <span class="n">legend</span><span class="p">)</span>
         <span class="n">axes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sub_ax</span><span class="p">)</span>
     <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span></div>
-
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="persp">
@@ -1004,7 +1042,7 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="n">inter_terms</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No two-way interaction terms found in the model."</span><span class="p">)</span>
         <span class="n">terms</span> <span class="o">=</span> <span class="n">inter_terms</span>
-    <span class="k">return</span> <span class="n">plot_effect</span><span class="p">(</span>
+    <span class="k">return</span> <span class="n">_plot_effect_impl</span><span class="p">(</span>
         <span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">,</span>
         <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span>
         <span class="n">style</span><span class="o">=</span><span class="s2">"surface"</span><span class="p">,</span>

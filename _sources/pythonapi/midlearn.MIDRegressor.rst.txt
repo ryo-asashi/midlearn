@@ -47,11 +47,8 @@
 
    .. autosummary::
    
-      ~MIDRegressor.fitted_matrix
-      ~MIDRegressor.fitted_values
       ~MIDRegressor.intercept
       ~MIDRegressor.ratio
-      ~MIDRegressor.residuals
       ~MIDRegressor.weights
    
    

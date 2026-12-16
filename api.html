@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Python API &#8212; midlearn 0.2.1 documentation</title>
+    <title>Python API &#8212; midlearn 0.2.2 documentation</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=3ca669d2"></script>
+    <script src="_static/documentation_options.js?v=1c17f339"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'api';</script>
@@ -52,7 +52,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.1" />
+  <meta name="docsearch:version" content="0.2.2" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -394,23 +394,22 @@
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.MIDBreakdown.html">midlearn.MIDBreakdown</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.MIDConditional.html">midlearn.MIDConditional</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.MIDSensitivity.html">midlearn.MIDSensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.MIDList.html">midlearn.MIDList</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.MIDShapley.html">midlearn.MIDShapley</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.MIDList.html">midlearn.MIDList</a></li>
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_effect.html">midlearn.plot_effect</a></li>
-<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.persp.html">midlearn.persp</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_importance.html">midlearn.plot_importance</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_breakdown.html">midlearn.plot_breakdown</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_conditional.html">midlearn.plot_conditional</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_sensitivity.html">midlearn.plot_sensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_shapley.html">midlearn.plot_shapley</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.persp.html">midlearn.persp</a></li>
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.colortheme.html">midlearn.colortheme</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.scale_color_theme.html">midlearn.scale_color_theme</a></li>
-<li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.scale_colour_theme.html">midlearn.scale_colour_theme</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pythonapi/midlearn.scale_fill_theme.html">midlearn.scale_fill_theme</a></li>
 </ul>
 <ul class="nav bd-sidenav">
@@ -514,11 +513,11 @@
 <tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDSensitivity.html#midlearn.MIDSensitivity" title="midlearn.MIDSensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDSensitivity</span></code></a>(estimator[, data, by, ...])</p></td>
 <td><p>Sensitivity Indices.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDList.html#midlearn.MIDList" title="midlearn.MIDList"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDList</span></code></a>(items[, labels])</p></td>
-<td><p>Collection container for multiple MID objects.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDShapley.html#midlearn.MIDShapley" title="midlearn.MIDShapley"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDShapley</span></code></a>(estimator, data)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDShapley.html#midlearn.MIDShapley" title="midlearn.MIDShapley"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDShapley</span></code></a>(estimator, data)</p></td>
 <td><p>MID-Derived Shapley Values.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.MIDList.html#midlearn.MIDList" title="midlearn.MIDList"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIDList</span></code></a>(items[, labels])</p></td>
+<td><p>Collection container for multiple MID objects.</p></td>
 </tr>
 </tbody>
 </table>
@@ -531,26 +530,26 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_effect.html#midlearn.plot_effect" title="midlearn.plot_effect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_effect</span></code></a>(estimator[, terms, style, ...])</p></td>
 <td><p>Plot MID Component Functions.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.persp.html#midlearn.persp" title="midlearn.persp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persp</span></code></a>(estimator[, terms, theme, intercept, ...])</p></td>
-<td><p>Perspective 3D Surface Plots of MID Component Functions.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_importance.html#midlearn.plot_importance" title="midlearn.plot_importance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_importance</span></code></a>(importance[, style, theme, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_importance.html#midlearn.plot_importance" title="midlearn.plot_importance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_importance</span></code></a>(importance[, style, theme, ...])</p></td>
 <td><p>Plot Term and Variable Importance.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_breakdown.html#midlearn.plot_breakdown" title="midlearn.plot_breakdown"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_breakdown</span></code></a>(breakdown[, style, theme, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_breakdown.html#midlearn.plot_breakdown" title="midlearn.plot_breakdown"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_breakdown</span></code></a>(breakdown[, style, theme, ...])</p></td>
 <td><p>Plot Prediction Breakdowns.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_conditional.html#midlearn.plot_conditional" title="midlearn.plot_conditional"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_conditional</span></code></a>(conditional[, style, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_conditional.html#midlearn.plot_conditional" title="midlearn.plot_conditional"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_conditional</span></code></a>(conditional[, style, ...])</p></td>
 <td><p>Plot Conditional Expectations.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_sensitivity.html#midlearn.plot_sensitivity" title="midlearn.plot_sensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_sensitivity</span></code></a>(sensitivity[, style, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_sensitivity.html#midlearn.plot_sensitivity" title="midlearn.plot_sensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_sensitivity</span></code></a>(sensitivity[, style, ...])</p></td>
 <td><p>Plot Sensitivity Indices.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_shapley.html#midlearn.plot_shapley" title="midlearn.plot_shapley"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_shapley</span></code></a>(shapley[, style, instances, ...])</p></td>
+<td><p>Plot MID-Derived Shapley Values using <code class="docutils literal notranslate"><span class="pre">shap.plots</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_midlist.html#midlearn.plot_midlist" title="midlearn.plot_midlist"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_midlist</span></code></a>(midlist[, terms, style, theme, ...])</p></td>
 <td><p>Compare MID Collection Objects.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.plot_shapley.html#midlearn.plot_shapley" title="midlearn.plot_shapley"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_shapley</span></code></a>(shapley[, style, instances, ...])</p></td>
-<td><p>Plot MID-Derived Shapley Values using <code class="docutils literal notranslate"><span class="pre">shap.plots</span></code>.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.persp.html#midlearn.persp" title="midlearn.persp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persp</span></code></a>(estimator[, terms, theme, intercept, ...])</p></td>
+<td><p>Perspective 3D Surface Plots of MID Component Functions.</p></td>
 </tr>
 </tbody>
 </table>
@@ -566,10 +565,7 @@
 <tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.scale_color_theme.html#midlearn.scale_color_theme" title="midlearn.scale_color_theme"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_color_theme</span></code></a>(theme[, midpoint])</p></td>
 <td><p>Create a plotnine color scale from a <a class="reference internal" href="pythonapi/midlearn.colortheme.html#midlearn.colortheme" title="midlearn.colortheme"><code class="xref py py-class docutils literal notranslate"><span class="pre">colortheme</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.scale_colour_theme.html#midlearn.scale_colour_theme" title="midlearn.scale_colour_theme"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_colour_theme</span></code></a>(theme[, midpoint])</p></td>
-<td><p>Create a plotnine color scale from a <a class="reference internal" href="pythonapi/midlearn.colortheme.html#midlearn.colortheme" title="midlearn.colortheme"><code class="xref py py-class docutils literal notranslate"><span class="pre">colortheme</span></code></a>.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.scale_fill_theme.html#midlearn.scale_fill_theme" title="midlearn.scale_fill_theme"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_fill_theme</span></code></a>(theme[, midpoint])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.scale_fill_theme.html#midlearn.scale_fill_theme" title="midlearn.scale_fill_theme"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_fill_theme</span></code></a>(theme[, midpoint])</p></td>
 <td><p>Create a plotnine fill scale from a <a class="reference internal" href="pythonapi/midlearn.colortheme.html#midlearn.colortheme" title="midlearn.colortheme"><code class="xref py py-class docutils literal notranslate"><span class="pre">colortheme</span></code></a>.</p></td>
 </tr>
 </tbody>
@@ -592,8 +588,8 @@
 <tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.make_encoder.html#midlearn.make_encoder" title="midlearn.make_encoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_encoder</span></code></a>(x, name[, k, basis, split, ...])</p></td>
 <td><p>Create a <a class="reference internal" href="pythonapi/midlearn.NumericEncoder.html#midlearn.NumericEncoder" title="midlearn.NumericEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">NumericEncoder</span></code></a> or <a class="reference internal" href="pythonapi/midlearn.FactorEncoder.html#midlearn.FactorEncoder" title="midlearn.FactorEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">FactorEncoder</span></code></a> from a data series.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.get_option.html#midlearn.get_option" title="midlearn.get_option"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_option</span></code></a>(key[, default])</p></td>
-<td><p>Get a global midlearn option.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pythonapi/midlearn.get_option.html#midlearn.get_option" title="midlearn.get_option"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_option</span></code></a>([key, default])</p></td>
+<td><p>Get one or all global midlearn options.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="pythonapi/midlearn.set_option.html#midlearn.set_option" title="midlearn.set_option"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_option</span></code></a>(**kwargs)</p></td>
 <td><p>Set global midlearn options and return the updated options dict.</p></td>

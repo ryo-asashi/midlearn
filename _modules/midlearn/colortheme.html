@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>midlearn.colortheme &#8212; midlearn 0.2.1 documentation</title>
+    <title>midlearn.colortheme &#8212; midlearn 0.2.2 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3ca669d2"></script>
+    <script src="../../_static/documentation_options.js?v=1c17f339"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/midlearn/colortheme';</script>
@@ -49,7 +49,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.1" />
+  <meta name="docsearch:version" content="0.2.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -931,6 +931,48 @@
 <span class="w">        </span><span class="sd">"""British-spelling alias for :class:`scale_color_theme_c`."""</span>
 
         <span class="k">pass</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">register_colormaps</span><span class="p">(</span><span class="n">prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Register built-in ``colortheme`` palettes into ``matplotlib.colormaps``.</span>
+
+<span class="sd">    Automatically invoked when ``midlearn`` is imported so built-in themes</span>
+<span class="sd">    (e.g., ``'ukiyoe'``, ``'azurerose'``, ``'kasane'``, ``'ai'``, ``'neon'``)</span>
+<span class="sd">    and their ``'_r'`` reversed counterparts can be passed directly to</span>
+<span class="sd">    Matplotlib, pandas, and seaborn ``cmap=`` arguments.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    prefix : str, default=''</span>
+<span class="sd">        Optional prefix prepended to registered colormap names.</span>
+<span class="sd">    overwrite : bool, default=False</span>
+<span class="sd">        Whether to overwrite existing colormaps with the same name.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of str</span>
+<span class="sd">        Names of colormaps registered during this call.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mpl</span>
+
+    <span class="n">registered</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_BUILTIN_THEMES</span><span class="p">:</span>
+        <span class="n">reg_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">overwrite</span> <span class="ow">or</span> <span class="n">reg_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mpl</span><span class="o">.</span><span class="n">colormaps</span><span class="p">:</span>
+            <span class="n">cmap</span> <span class="o">=</span> <span class="n">colortheme</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">to_cmap</span><span class="p">()</span>
+            <span class="n">cmap</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">reg_name</span>
+            <span class="n">mpl</span><span class="o">.</span><span class="n">colormaps</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">cmap</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">reg_name</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="n">overwrite</span><span class="p">)</span>
+            <span class="n">registered</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">reg_name</span><span class="p">)</span>
+        <span class="n">rev_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reg_name</span><span class="si">}</span><span class="s2">_r"</span>
+        <span class="k">if</span> <span class="n">overwrite</span> <span class="ow">or</span> <span class="n">rev_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mpl</span><span class="o">.</span><span class="n">colormaps</span><span class="p">:</span>
+            <span class="n">cmap_rev</span> <span class="o">=</span> <span class="n">colortheme</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_r"</span><span class="p">)</span><span class="o">.</span><span class="n">to_cmap</span><span class="p">()</span>
+            <span class="n">cmap_rev</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">rev_name</span>
+            <span class="n">mpl</span><span class="o">.</span><span class="n">colormaps</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">cmap_rev</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">rev_name</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="n">overwrite</span><span class="p">)</span>
+            <span class="n">registered</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rev_name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">registered</span>
+
+
+<span class="n">register_colormaps</span><span class="p">()</span>
 </pre></div>
 
                 </article>

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>midlearn.get_option &#8212; midlearn 0.2.1 documentation</title>
+    <title>midlearn.get_option &#8212; midlearn 0.2.2 documentation</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=3ca669d2"></script>
+    <script src="../_static/documentation_options.js?v=1c17f339"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'pythonapi/midlearn.get_option';</script>
@@ -52,7 +52,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.1" />
+  <meta name="docsearch:version" content="0.2.2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -394,23 +394,22 @@
 <li class="toctree-l1"><a class="reference internal" href="midlearn.MIDBreakdown.html">midlearn.MIDBreakdown</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.MIDConditional.html">midlearn.MIDConditional</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.MIDSensitivity.html">midlearn.MIDSensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="midlearn.MIDList.html">midlearn.MIDList</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.MIDShapley.html">midlearn.MIDShapley</a></li>
+<li class="toctree-l1"><a class="reference internal" href="midlearn.MIDList.html">midlearn.MIDList</a></li>
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="midlearn.plot_effect.html">midlearn.plot_effect</a></li>
-<li class="toctree-l1"><a class="reference internal" href="midlearn.persp.html">midlearn.persp</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.plot_importance.html">midlearn.plot_importance</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.plot_breakdown.html">midlearn.plot_breakdown</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.plot_conditional.html">midlearn.plot_conditional</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.plot_sensitivity.html">midlearn.plot_sensitivity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.plot_shapley.html">midlearn.plot_shapley</a></li>
+<li class="toctree-l1"><a class="reference internal" href="midlearn.plot_midlist.html">midlearn.plot_midlist</a></li>
+<li class="toctree-l1"><a class="reference internal" href="midlearn.persp.html">midlearn.persp</a></li>
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="midlearn.colortheme.html">midlearn.colortheme</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.scale_color_theme.html">midlearn.scale_color_theme</a></li>
-<li class="toctree-l1"><a class="reference internal" href="midlearn.scale_colour_theme.html">midlearn.scale_colour_theme</a></li>
 <li class="toctree-l1"><a class="reference internal" href="midlearn.scale_fill_theme.html">midlearn.scale_fill_theme</a></li>
 </ul>
 <ul class="current nav bd-sidenav">
@@ -486,19 +485,20 @@
 <h1>midlearn.get_option<a class="headerlink" href="#midlearn-get-option" title="Link to this heading">#</a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="midlearn.get_option">
-<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">get_option</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="reference internal" href="../_modules/midlearn/options.html#get_option"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.get_option" title="Link to this definition">#</a></dt>
-<dd><p>Get a global midlearn option.</p>
+<span class="sig-prename descclassname"><span class="pre">midlearn.</span></span><span class="sig-name descname"><span class="pre">get_option</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="reference internal" href="../_modules/midlearn/options.html#get_option"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#midlearn.get_option" title="Link to this definition">#</a></dt>
+<dd><p>Get one or all global midlearn options.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Option name (e.g., <code class="docutils literal notranslate"><span class="pre">'centering'</span></code>, <code class="docutils literal notranslate"><span class="pre">'split'</span></code>,
-<code class="docutils literal notranslate"><span class="pre">'theme_sequential'</span></code>, <code class="docutils literal notranslate"><span class="pre">'theme_diverging'</span></code>,
-<code class="docutils literal notranslate"><span class="pre">'theme_qualitative'</span></code>, <code class="docutils literal notranslate"><span class="pre">'plot_backend'</span></code>).</p></li>
+<li><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>None</em><em>, </em><em>default=None</em>) – Option name (<code class="docutils literal notranslate"><span class="pre">'theme_sequential'</span></code>, <code class="docutils literal notranslate"><span class="pre">'theme_diverging'</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">'theme_qualitative'</span></code>). If <code class="docutils literal notranslate"><span class="pre">None</span></code>, returns a shallow copy of all
+active options.</p></li>
 <li><p><strong>default</strong> (<em>Any</em><em>, </em><em>default=None</em>) – Fallback value if <code class="docutils literal notranslate"><span class="pre">key</span></code> is not found; raises <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> if <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Current value of the requested option.</p>
+<dd class="field-even"><p>Current value of the requested option, or <code class="docutils literal notranslate"><span class="pre">dict[str,</span> <span class="pre">Any]</span></code> when
+<code class="docutils literal notranslate"><span class="pre">key</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Any</p>

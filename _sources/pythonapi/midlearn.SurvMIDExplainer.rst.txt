@@ -48,11 +48,8 @@
 
    .. autosummary::
    
-      ~SurvMIDExplainer.fitted_matrix
-      ~SurvMIDExplainer.fitted_values
       ~SurvMIDExplainer.intercept
       ~SurvMIDExplainer.ratio
-      ~SurvMIDExplainer.residuals
       ~SurvMIDExplainer.weights
    
    

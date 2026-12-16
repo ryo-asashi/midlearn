@@ -48,11 +48,8 @@
 
    .. autosummary::
    
-      ~MIDExplainer.fitted_matrix
-      ~MIDExplainer.fitted_values
       ~MIDExplainer.intercept
       ~MIDExplainer.ratio
-      ~MIDExplainer.residuals
       ~MIDExplainer.weights
    
    

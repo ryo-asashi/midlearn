@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>midlearn.options &#8212; midlearn 0.2.1 documentation</title>
+    <title>midlearn.options &#8212; midlearn 0.2.2 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3ca669d2"></script>
+    <script src="../../_static/documentation_options.js?v=1c17f339"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/midlearn/options';</script>
@@ -49,7 +49,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.1" />
+  <meta name="docsearch:version" content="0.2.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -429,12 +429,9 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="n">_DEFAULTS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"centering"</span><span class="p">:</span> <span class="s2">"orthogonal"</span><span class="p">,</span>
-    <span class="s2">"split"</span><span class="p">:</span> <span class="s2">"quantile"</span><span class="p">,</span>
     <span class="s2">"theme_sequential"</span><span class="p">:</span> <span class="s2">"neon"</span><span class="p">,</span>
     <span class="s2">"theme_diverging"</span><span class="p">:</span> <span class="s2">"azurerose"</span><span class="p">,</span>
     <span class="s2">"theme_qualitative"</span><span class="p">:</span> <span class="s2">"ukiyoe"</span><span class="p">,</span>
-    <span class="s2">"plot_backend"</span><span class="p">:</span> <span class="s2">"matplotlib"</span><span class="p">,</span>
 <span class="p">}</span>
 
 <span class="n">_OPTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_DEFAULTS</span><span class="p">)</span>
@@ -442,23 +439,26 @@
 
 <div class="viewcode-block" id="get_option">
 <a class="viewcode-back" href="../../pythonapi/midlearn.get_option.html#midlearn.get_option">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_option</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Get a global midlearn option.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_option</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Get one or all global midlearn options.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    key : str</span>
-<span class="sd">        Option name (e.g., ``'centering'``, ``'split'``,</span>
-<span class="sd">        ``'theme_sequential'``, ``'theme_diverging'``,</span>
-<span class="sd">        ``'theme_qualitative'``, ``'plot_backend'``).</span>
+<span class="sd">    key : str or None, default=None</span>
+<span class="sd">        Option name (``'theme_sequential'``, ``'theme_diverging'``, or</span>
+<span class="sd">        ``'theme_qualitative'``). If ``None``, returns a shallow copy of all</span>
+<span class="sd">        active options.</span>
 <span class="sd">    default : Any, default=None</span>
 <span class="sd">        Fallback value if ``key`` is not found; raises ``KeyError`` if ``None``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    Any</span>
-<span class="sd">        Current value of the requested option.</span>
+<span class="sd">        Current value of the requested option, or ``dict[str, Any]`` when</span>
+<span class="sd">        ``key`` is ``None``.</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_OPTIONS</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_OPTIONS</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_OPTIONS</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">default</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -479,7 +479,7 @@
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    dict of {str: Any}</span>
+<span class="sd">    dict[str, Any]</span>
 <span class="sd">        Shallow copy of the updated global options dictionary.</span>
 <span class="sd">    """</span>
     <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -512,7 +512,7 @@
 
 <span class="sd">    Yields</span>
 <span class="sd">    ------</span>
-<span class="sd">    dict of {str: Any}</span>
+<span class="sd">    dict[str, Any]</span>
 <span class="sd">        Snapshot of the active options inside the context.</span>
 <span class="sd">    """</span>
     <span class="n">prev</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_OPTIONS</span><span class="p">)</span>
