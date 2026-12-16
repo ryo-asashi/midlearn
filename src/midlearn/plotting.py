@@ -416,7 +416,7 @@ def _plot_single_effect_mpl(
 def plot_effect(
     estimator: MIDRegressor | MIDExplainer,
     terms: str | list[str] | None = None,
-    style: Literal["effect", "data", "surface"] = "effect",
+    style: Literal["effect", "data"] = "effect",
     theme: str | ct.colortheme | None = None,
     intercept: bool = False,
     main_effects: bool = False,
@@ -439,8 +439,8 @@ def plot_effect(
         Fitted MID model.
     terms : str, list of str, or None, default=None
         Term name(s) to plot. Defaults to all main effects.
-    style : {'effect', 'data', 'surface'}, default='effect'
-        Plotting style. Use ``'surface'`` for 3D perspective plots of 2-way interactions.
+    style : {'effect', 'data'}, default='effect'
+        Plotting style.
     theme : str, colortheme, or None, default=None
         Color theme for 2D/3D plots.
     intercept : bool, default=False
@@ -466,7 +466,45 @@ def plot_effect(
     ax : matplotlib.axes.Axes or None, default=None
         Target Axes (single-term plots only).
     """
-    style = utils.match_arg(style, ["effect", "data", "surface"])
+    style = utils.match_arg(style, ["effect", "data"])
+    return _plot_effect_impl(
+        estimator=estimator,
+        terms=terms,
+        style=style,
+        theme=theme,
+        intercept=intercept,
+        main_effects=main_effects,
+        data=data,
+        jitter=jitter,
+        resolution=resolution,
+        lumped=lumped,
+        target=target,
+        limits=limits,
+        ncols=ncols,
+        legend=legend,
+        ax=ax,
+        **kwargs,
+    )
+
+
+def _plot_effect_impl(
+    estimator: MIDRegressor | MIDExplainer,
+    terms: str | list[str] | None = None,
+    style: Literal["effect", "data", "surface"] = "effect",
+    theme: str | ct.colortheme | None = None,
+    intercept: bool = False,
+    main_effects: bool = False,
+    data: pd.DataFrame | None = None,
+    jitter: float | list[float] = 0.2,
+    resolution: int | tuple[int, int] = 60,
+    lumped: bool = True,
+    target: int | None = None,
+    limits: tuple[float, float] | Literal["auto"] | None = "auto",
+    ncols: int = 3,
+    legend: str | bool | None = None,
+    ax=None,
+    **kwargs,
+):
     term_list = _resolve_plot_terms(estimator, terms=terms)
     resolved_limits = _compute_effect_limits(
         estimator=estimator,
@@ -575,7 +613,7 @@ def persp(
         if not inter_terms:
             raise ValueError("No two-way interaction terms found in the model.")
         terms = inter_terms
-    return plot_effect(
+    return _plot_effect_impl(
         estimator=estimator,
         terms=terms,
         style="surface",

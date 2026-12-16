@@ -23,8 +23,8 @@ Model Interpretation & Collections
    MIDBreakdown
    MIDConditional
    MIDSensitivity
-   MIDList
    MIDShapley
+   MIDList
 
 Plotting
 --------
@@ -33,13 +33,13 @@ Plotting
    :toctree: pythonapi/
 
    plot_effect
-   persp
    plot_importance
    plot_breakdown
    plot_conditional
    plot_sensitivity
-   plot_midlist
    plot_shapley
+   plot_midlist
+   persp
 
 Color Themes
 ------------
@@ -49,7 +49,6 @@ Color Themes
 
    colortheme
    scale_color_theme
-   scale_colour_theme
    scale_fill_theme
 
 Utilities & Options

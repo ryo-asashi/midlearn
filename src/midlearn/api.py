@@ -56,7 +56,6 @@ from ._core import (
     NumericEncoder,
     FactorEncoder,
 )
-from .options import get_option
 
 
 def _safe_is_classifier(estimator: Any) -> bool:
@@ -97,10 +96,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         Explicit term labels or formula expression to include in the model.
     interactions : bool, default=False
         Whether to automatically include all pairwise two-way interactions.
-    split : {'quantile', 'uniform'} or None, default=None
-        Knot/bin splitting strategy for numeric features. Defaults to global option.
-    centering : {'orthogonal', 'nodal'} or None, default=None
-        Centering constraint strategy for interactions. Defaults to global option.
+    split : {'quantile', 'uniform'}, default='quantile'
+        Knot/bin splitting strategy for numeric features.
+    centering : {'orthogonal', 'nodal'}, default='orthogonal'
+        Centering constraint strategy for interactions.
     lump : {'none', 'rank', 'order', 'auto'}, default='none'
         Level lumping strategy for high-cardinality categorical features.
     mode : int, default=1
@@ -130,8 +129,8 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         basis: Literal["linear", "constant"] | tuple[Literal["linear", "constant"], Literal["linear", "constant"]] = "linear",
         model_terms: list[str] | str | None = None,
         interactions: bool = False,
-        split: Literal["quantile", "uniform"] | None = None,
-        centering: Literal["orthogonal", "nodal"] | None = None,
+        split: Literal["quantile", "uniform"] = "quantile",
+        centering: Literal["orthogonal", "nodal"] = "orthogonal",
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
@@ -184,8 +183,8 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             if len(w_arr) != len(X_df):
                 raise ValueError("sample_weight length must match y.")
 
-        split_eff = self.split if self.split is not None else get_option("split")
-        centering_eff = self.centering if self.centering is not None else get_option("centering")
+        split_eff = self.split if self.split is not None else "quantile"
+        centering_eff = self.centering if self.centering is not None else "orthogonal"
 
         self.n_features_in_ = X_df.shape[1]
         self.feature_names_in_ = list(X_df.columns)

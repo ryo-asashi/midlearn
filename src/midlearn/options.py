@@ -5,34 +5,34 @@ from contextlib import contextmanager
 from typing import Any
 
 _DEFAULTS: dict[str, Any] = {
-    "centering": "orthogonal",
-    "split": "quantile",
     "theme_sequential": "neon",
     "theme_diverging": "azurerose",
     "theme_qualitative": "ukiyoe",
-    "plot_backend": "matplotlib",
 }
 
 _OPTIONS: dict[str, Any] = dict(_DEFAULTS)
 
 
-def get_option(key: str, default: Any = None) -> Any:
-    """Get a global midlearn option.
+def get_option(key: str | None = None, default: Any = None) -> Any:
+    """Get one or all global midlearn options.
 
     Parameters
     ----------
-    key : str
-        Option name (e.g., ``'centering'``, ``'split'``,
-        ``'theme_sequential'``, ``'theme_diverging'``,
-        ``'theme_qualitative'``, ``'plot_backend'``).
+    key : str or None, default=None
+        Option name (``'theme_sequential'``, ``'theme_diverging'``, or
+        ``'theme_qualitative'``). If ``None``, returns a shallow copy of all
+        active options.
     default : Any, default=None
         Fallback value if ``key`` is not found; raises ``KeyError`` if ``None``.
 
     Returns
     -------
     Any
-        Current value of the requested option.
+        Current value of the requested option, or ``dict[str, Any]`` when
+        ``key`` is ``None``.
     """
+    if key is None:
+        return dict(_OPTIONS)
     if key in _OPTIONS:
         return _OPTIONS[key]
     if default is not None:
@@ -50,7 +50,7 @@ def set_option(**kwargs: Any) -> dict[str, Any]:
 
     Returns
     -------
-    dict of {str: Any}
+    dict[str, Any]
         Shallow copy of the updated global options dictionary.
     """
     for k, v in kwargs.items():
@@ -77,7 +77,7 @@ def config_context(**kwargs: Any):
 
     Yields
     ------
-    dict of {str: Any}
+    dict[str, Any]
         Snapshot of the active options inside the context.
     """
     prev = dict(_OPTIONS)

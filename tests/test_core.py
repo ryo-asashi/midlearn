@@ -247,9 +247,14 @@ class TestMidlearnNative(unittest.TestCase):
         t3 = colortheme("neon")
         self.assertEqual(t3.theme_type, "sequential")
 
-        with config_context(centering="nodal"):
-            self.assertEqual(get_option("centering"), "nodal")
-        self.assertEqual(get_option("centering"), "orthogonal")
+        all_opts = get_option()
+        self.assertEqual(set(all_opts.keys()), {"theme_sequential", "theme_diverging", "theme_qualitative"})
+        with self.assertRaises(KeyError):
+            get_option("centering")
+        self.assertEqual(get_option("nonexistent", "fallback"), "fallback")
+        with config_context(theme_sequential="kasane"):
+            self.assertEqual(get_option("theme_sequential"), "kasane")
+        self.assertEqual(get_option("theme_sequential"), "neon")
 
 
     def test_theoretical_iwasawa_otsuka_and_weight_invariance(self):
@@ -726,6 +731,14 @@ class TestMidlearnNative(unittest.TestCase):
         registered = register_colormaps(prefix="mid_", overwrite=True)
         self.assertIn("mid_ukiyoe", registered)
         self.assertIn("mid_ukiyoe", mpl.colormaps)
+
+        # 4. plot_effect rejects style='surface'; persp() handles 3D surfaces
+        reg_int = MIDRegressor(params_main=5, params_inter=5, interactions=True).fit(self.X[["x1", "x2"]], self.y)
+        with self.assertRaises(ValueError):
+            reg_int.plot("x1:x2", style="surface")
+        ax_p = reg_int.persp("x1:x2")
+        self.assertIsNotNone(ax_p)
+        plt.close("all")
 
 if __name__ == "__main__":
     unittest.main()
