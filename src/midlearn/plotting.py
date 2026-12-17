@@ -1818,7 +1818,7 @@ def plotnine_conditional(
     p = (
         p9.ggplot(con_df, p9.aes(x=var, y="yhat", group=".id"))
         + _safe_geom(p9.geom_line, color=color, alpha=alpha, **kwargs)
-        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat"), data=pd_curve, inherit_aes=False, color=mean_color, size=1.1)
+        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat", group=1), data=pd_curve, inherit_aes=False, color=mean_color, size=1.1)
     )
     if points:
         p = p + _safe_geom(p9.geom_point, p9.aes(x=var, y="yhat"), data=obs_df, inherit_aes=False, color="#1A1A1A", size=0.8, alpha=0.3)
