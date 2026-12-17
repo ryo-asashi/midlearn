@@ -881,8 +881,8 @@
 <span class="sd">        Term name(s) to plot. Defaults to all main effects.</span>
 <span class="sd">    style : {'effect', 'data'}, default='effect'</span>
 <span class="sd">        Plotting style.</span>
-<span class="sd">    theme : str, colortheme, or None, default=None</span>
-<span class="sd">        Color theme for 2D/3D plots.</span>
+<span class="sd">    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None</span>
+<span class="sd">        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.</span>
 <span class="sd">    intercept : bool, default=False</span>
 <span class="sd">        Whether to add the model intercept.</span>
 <span class="sd">    main_effects : bool, default=False</span>
@@ -1027,8 +1027,8 @@
 <span class="sd">        Fitted MID model.</span>
 <span class="sd">    terms : str, list of str, or None, default=None</span>
 <span class="sd">        Two-way interaction term(s) to plot. Defaults to all interaction terms.</span>
-<span class="sd">    theme : str, colortheme, or None, default=None</span>
-<span class="sd">        Color theme name or :class:`colortheme` instance.</span>
+<span class="sd">    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None</span>
+<span class="sd">        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.</span>
 <span class="sd">    intercept : bool, default=False</span>
 <span class="sd">        Whether to add the model intercept to the plotted surface.</span>
 <span class="sd">    main_effects : bool, default=False</span>
@@ -1093,8 +1093,8 @@
 <span class="sd">        Importance object computed via :class:`MIDImportance`.</span>
 <span class="sd">    style : {'barplot', 'heatmap', 'boxplot'}, default='barplot'</span>
 <span class="sd">        Visualization style.</span>
-<span class="sd">    theme : str, colortheme, or None, default=None</span>
-<span class="sd">        Color theme name or :class:`colortheme` instance.</span>
+<span class="sd">    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None</span>
+<span class="sd">        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.</span>
 <span class="sd">    terms : list of str or None, default=None</span>
 <span class="sd">        Subset of terms to display.</span>
 <span class="sd">    max_nterms : int or None, default=30</span>
@@ -1384,8 +1384,11 @@
 <span class="sd">        Conditional expectation object computed via :class:`MIDConditional`.</span>
 <span class="sd">    style : {'ice', 'centered'}, default='ice'</span>
 <span class="sd">        Plot raw ICE curves (``'ice'``) or centered ICE curves (``'centered'``).</span>
-<span class="sd">    theme : str, colortheme, or None, default=None</span>
-<span class="sd">        Color theme name or :class:`colortheme` instance.</span>
+<span class="sd">    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None</span>
+<span class="sd">        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.</span>
+<span class="sd">        When specified, two colors are sampled from the theme for the ICE curves</span>
+<span class="sd">        and the mean (PDP) curve. When ``None``, default colors are used</span>
+<span class="sd">        (``'#2B5C8F'`` and ``'#D64550'``).</span>
 <span class="sd">    reference : int, default=0</span>
 <span class="sd">        Grid point index used as reference when ``style='centered'``.</span>
 <span class="sd">    points : bool, default=True</span>
@@ -1411,11 +1414,17 @@
     <span class="p">)</span>
 
     <span class="n">ax</span> <span class="o">=</span> <span class="n">_get_ax</span><span class="p">(</span><span class="n">ax</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
+        <span class="n">cols</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">default_ice_color</span><span class="p">,</span> <span class="n">mean_color</span> <span class="o">=</span> <span class="n">cols</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cols</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">default_ice_color</span><span class="p">,</span> <span class="n">mean_color</span> <span class="o">=</span> <span class="s2">"#2B5C8F"</span><span class="p">,</span> <span class="s2">"#D64550"</span>
     <span class="n">alpha</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="mf">0.35</span><span class="p">)</span>
-    <span class="n">color</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="s2">"#2B5C8F"</span><span class="p">)</span>
+    <span class="n">color</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="n">default_ice_color</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">grp</span> <span class="ow">in</span> <span class="n">con_df</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">".id"</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">grp</span><span class="p">[</span><span class="n">variable</span><span class="p">],</span> <span class="n">grp</span><span class="p">[</span><span class="n">yvar</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">pd_curve</span><span class="p">[</span><span class="n">variable</span><span class="p">],</span> <span class="n">pd_curve</span><span class="p">[</span><span class="n">yvar</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#D64550"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.2</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"mean (PDP)"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">pd_curve</span><span class="p">[</span><span class="n">variable</span><span class="p">],</span> <span class="n">pd_curve</span><span class="p">[</span><span class="n">yvar</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">mean_color</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.2</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"mean (PDP)"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">points</span><span class="p">:</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">obs_df</span><span class="p">[</span><span class="n">variable</span><span class="p">],</span> <span class="n">obs_df</span><span class="p">[</span><span class="n">yvar</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#1A1A1A"</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.55</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="n">variable</span><span class="p">)</span>
@@ -1445,8 +1454,8 @@
 <span class="sd">        Sensitivity object computed via :class:`MIDSensitivity`.</span>
 <span class="sd">    style : {'barplot', 'heatmap', 'correlation'}, default='barplot'</span>
 <span class="sd">        Visualization style.</span>
-<span class="sd">    theme : str, colortheme, or None, default=None</span>
-<span class="sd">        Color theme name or :class:`colortheme` instance.</span>
+<span class="sd">    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None</span>
+<span class="sd">        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.</span>
 <span class="sd">    max_nterms : int or None, default=20</span>
 <span class="sd">        Maximum number of terms to display.</span>
 <span class="sd">    legend : str, bool, or None, default=None</span>
@@ -1622,8 +1631,8 @@
 <span class="sd">        - ``'auto'``: Selects ``'series'`` for numeric-labeled table collections</span>
 <span class="sd">          with 4+ items, and ``'basic'`` otherwise (automatically using a</span>
 <span class="sd">          continuous colorbar when model labels are numeric and ``len &gt;= 4``).</span>
-<span class="sd">    theme : str, colortheme, or None, default=None</span>
-<span class="sd">        Color theme name or :class:`colortheme` instance.</span>
+<span class="sd">    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None</span>
+<span class="sd">        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.</span>
 <span class="sd">    intercept : bool, default=False</span>
 <span class="sd">        Whether to add each model's intercept to its component effects</span>
 <span class="sd">        (useful for ``style='series'`` on survival or probability curves).</span>
@@ -2246,18 +2255,29 @@
     <span class="n">legend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Plot Conditional Expectations using plotnine."""</span>
+<span class="w">    </span><span class="sd">"""Plot Conditional Expectations using plotnine.</span>
+
+<span class="sd">    When ``theme`` is specified, two colors are sampled from the theme for the</span>
+<span class="sd">    ICE curves and the mean (PDP) curve. When ``None``, default colors are used</span>
+<span class="sd">    (``'#2B5C8F'`` and ``'#D64550'``).</span>
+<span class="sd">    """</span>
     <span class="n">_require_plotnine</span><span class="p">()</span>
     <span class="n">var</span> <span class="o">=</span> <span class="n">conditional</span><span class="o">.</span><span class="n">variable</span>
     <span class="n">obs_df</span><span class="p">,</span> <span class="n">con_df</span><span class="p">,</span> <span class="n">pd_curve</span> <span class="o">=</span> <span class="n">_prepare_conditional_data</span><span class="p">(</span>
         <span class="n">conditional</span><span class="p">,</span> <span class="n">style</span><span class="o">=</span><span class="n">style</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="n">reference</span><span class="p">,</span> <span class="n">sample</span><span class="o">=</span><span class="n">sample</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
+        <span class="n">cols</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">default_ice_color</span><span class="p">,</span> <span class="n">mean_color</span> <span class="o">=</span> <span class="n">cols</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cols</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">default_ice_color</span><span class="p">,</span> <span class="n">mean_color</span> <span class="o">=</span> <span class="s2">"#2B5C8F"</span><span class="p">,</span> <span class="s2">"#D64550"</span>
     <span class="n">alpha</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="mf">0.35</span><span class="p">)</span>
-    <span class="n">color</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="s2">"#2B5C8F"</span><span class="p">)</span>
+    <span class="n">color</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="n">default_ice_color</span><span class="p">)</span>
     <span class="n">p</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">p9</span><span class="o">.</span><span class="n">ggplot</span><span class="p">(</span><span class="n">con_df</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="s2">".id"</span><span class="p">))</span>
         <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_line</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_line</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">pd_curve</span><span class="p">,</span> <span class="n">inherit_aes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#D64550"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">1.1</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_line</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">pd_curve</span><span class="p">,</span> <span class="n">inherit_aes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">mean_color</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">1.1</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">points</span><span class="p">:</span>
         <span class="n">p</span> <span class="o">=</span> <span class="n">p</span> <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_point</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">obs_df</span><span class="p">,</span> <span class="n">inherit_aes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#1A1A1A"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
