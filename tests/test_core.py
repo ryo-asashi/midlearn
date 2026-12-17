@@ -776,5 +776,30 @@ class TestMidlearnNative(unittest.TestCase):
         with self.assertRaises(ValueError):
             MIDRegressor(params_main=6).fit(self.X.iloc[:2], np.array([np.nan, np.inf]))
 
+    def test_v022_conditional_theme_two_colors(self):
+        from midlearn import colortheme
+
+        reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
+        cond = reg.conditional("x1")
+
+        # Default (theme=None) keeps hardcoded colors
+        ax_def = cond.plot(points=False)
+        self.assertEqual(ax_def.lines[0].get_color(), "#2B5C8F")
+        self.assertEqual(ax_def.lines[-1].get_color(), "#D64550")
+        plt.close("all")
+
+        # Explicit theme samples 2 colors from theme palette
+        expected = colortheme("ukiyoe").palette(2)
+        ax_th = cond.plot(theme="ukiyoe", points=False)
+        self.assertEqual(ax_th.lines[0].get_color(), expected[0])
+        self.assertEqual(ax_th.lines[-1].get_color(), expected[1])
+        plt.close("all")
+
+        # Explicit color overrides ICE color while mean uses theme[1]
+        ax_ov = cond.plot(theme="ukiyoe", color="#112233", points=False)
+        self.assertEqual(ax_ov.lines[0].get_color(), "#112233")
+        self.assertEqual(ax_ov.lines[-1].get_color(), expected[1])
+        plt.close("all")
+
 if __name__ == "__main__":
     unittest.main()

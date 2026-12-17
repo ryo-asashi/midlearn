@@ -441,8 +441,8 @@ def plot_effect(
         Term name(s) to plot. Defaults to all main effects.
     style : {'effect', 'data'}, default='effect'
         Plotting style.
-    theme : str, colortheme, or None, default=None
-        Color theme for 2D/3D plots.
+    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None
+        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.
     intercept : bool, default=False
         Whether to add the model intercept.
     main_effects : bool, default=False
@@ -584,8 +584,8 @@ def persp(
         Fitted MID model.
     terms : str, list of str, or None, default=None
         Two-way interaction term(s) to plot. Defaults to all interaction terms.
-    theme : str, colortheme, or None, default=None
-        Color theme name or :class:`colortheme` instance.
+    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None
+        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.
     intercept : bool, default=False
         Whether to add the model intercept to the plotted surface.
     main_effects : bool, default=False
@@ -647,8 +647,8 @@ def plot_importance(
         Importance object computed via :class:`MIDImportance`.
     style : {'barplot', 'heatmap', 'boxplot'}, default='barplot'
         Visualization style.
-    theme : str, colortheme, or None, default=None
-        Color theme name or :class:`colortheme` instance.
+    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None
+        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.
     terms : list of str or None, default=None
         Subset of terms to display.
     max_nterms : int or None, default=30
@@ -932,8 +932,11 @@ def plot_conditional(
         Conditional expectation object computed via :class:`MIDConditional`.
     style : {'ice', 'centered'}, default='ice'
         Plot raw ICE curves (``'ice'``) or centered ICE curves (``'centered'``).
-    theme : str, colortheme, or None, default=None
-        Color theme name or :class:`colortheme` instance.
+    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None
+        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.
+        When specified, two colors are sampled from the theme for the ICE curves
+        and the mean (PDP) curve. When ``None``, default colors are used
+        (``'#2B5C8F'`` and ``'#D64550'``).
     reference : int, default=0
         Grid point index used as reference when ``style='centered'``.
     points : bool, default=True
@@ -959,11 +962,17 @@ def plot_conditional(
     )
 
     ax = _get_ax(ax)
+    if theme is not None:
+        th = _resolve_theme(theme, "qualitative")
+        cols = th.palette(2)
+        default_ice_color, mean_color = cols[0], cols[1]
+    else:
+        default_ice_color, mean_color = "#2B5C8F", "#D64550"
     alpha = kwargs.pop("alpha", 0.35)
-    color = kwargs.pop("color", "#2B5C8F")
+    color = kwargs.pop("color", default_ice_color)
     for _, grp in con_df.groupby(".id", sort=False):
         ax.plot(grp[variable], grp[yvar], color=color, alpha=alpha, linewidth=1.0, **kwargs)
-    ax.plot(pd_curve[variable], pd_curve[yvar], color="#D64550", linewidth=2.2, label="mean (PDP)")
+    ax.plot(pd_curve[variable], pd_curve[yvar], color=mean_color, linewidth=2.2, label="mean (PDP)")
     if points:
         ax.scatter(obs_df[variable], obs_df[yvar], color="#1A1A1A", s=12, alpha=0.55)
     ax.set_xlabel(variable)
@@ -990,8 +999,8 @@ def plot_sensitivity(
         Sensitivity object computed via :class:`MIDSensitivity`.
     style : {'barplot', 'heatmap', 'correlation'}, default='barplot'
         Visualization style.
-    theme : str, colortheme, or None, default=None
-        Color theme name or :class:`colortheme` instance.
+    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None
+        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.
     max_nterms : int or None, default=20
         Maximum number of terms to display.
     legend : str, bool, or None, default=None
@@ -1164,8 +1173,8 @@ def plot_midlist(
         - ``'auto'``: Selects ``'series'`` for numeric-labeled table collections
           with 4+ items, and ``'basic'`` otherwise (automatically using a
           continuous colorbar when model labels are numeric and ``len >= 4``).
-    theme : str, colortheme, or None, default=None
-        Color theme name or :class:`colortheme` instance.
+    theme : str, matplotlib.colors.Colormap, colortheme, or None, default=None
+        Color theme name, Matplotlib colormap, or :class:`colortheme` instance.
     intercept : bool, default=False
         Whether to add each model's intercept to its component effects
         (useful for ``style='series'`` on survival or probability curves).
@@ -1787,18 +1796,29 @@ def plotnine_conditional(
     legend: str | bool | None = None,
     **kwargs,
 ):
-    """Plot Conditional Expectations using plotnine."""
+    """Plot Conditional Expectations using plotnine.
+
+    When ``theme`` is specified, two colors are sampled from the theme for the
+    ICE curves and the mean (PDP) curve. When ``None``, default colors are used
+    (``'#2B5C8F'`` and ``'#D64550'``).
+    """
     _require_plotnine()
     var = conditional.variable
     obs_df, con_df, pd_curve = _prepare_conditional_data(
         conditional, style=style, reference=reference, sample=sample
     )
+    if theme is not None:
+        th = _resolve_theme(theme, "qualitative")
+        cols = th.palette(2)
+        default_ice_color, mean_color = cols[0], cols[1]
+    else:
+        default_ice_color, mean_color = "#2B5C8F", "#D64550"
     alpha = kwargs.pop("alpha", 0.35)
-    color = kwargs.pop("color", "#2B5C8F")
+    color = kwargs.pop("color", default_ice_color)
     p = (
         p9.ggplot(con_df, p9.aes(x=var, y="yhat", group=".id"))
         + _safe_geom(p9.geom_line, color=color, alpha=alpha, **kwargs)
-        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat"), data=pd_curve, inherit_aes=False, color="#D64550", size=1.1)
+        + _safe_geom(p9.geom_line, p9.aes(x=var, y="yhat"), data=pd_curve, inherit_aes=False, color=mean_color, size=1.1)
     )
     if points:
         p = p + _safe_geom(p9.geom_point, p9.aes(x=var, y="yhat"), data=obs_df, inherit_aes=False, color="#1A1A1A", size=0.8, alpha=0.3)
