@@ -599,10 +599,10 @@ class TestMidlearnNative(unittest.TestCase):
 
         ax1 = reg.plot(colorbar=True)
         self.assertEqual(len(ax1), 2)
-        self.assertEqual(len(ax1[0].figure.axes), 3)  # 2 panels + 1 colorbar
+        self.assertEqual(len(ax1[0].figure.axes), 4)  # 2 panels + 2 colorbars
 
         ax2 = ml.plot()  # numeric labels >= 4 -> auto continuous colorbar
-        self.assertEqual(len(ax2[0].figure.axes), 3)
+        self.assertEqual(len(ax2[0].figure.axes), 4)
 
         ax3 = ml.conditional("x1", max_obs=30).plot()
         self.assertEqual(len(ax3.figure.axes), 2)  # 1 panel + 1 colorbar
@@ -638,7 +638,7 @@ class TestMidlearnNative(unittest.TestCase):
 
         # Continuous colorbar depends on numeric labels even when style='basic'
         ax_basic_num = ml.plot(style="basic")
-        self.assertEqual(len(ax_basic_num[0].figure.axes), 3)  # 2 panels + 1 colorbar
+        self.assertEqual(len(ax_basic_num[0].figure.axes), 4)  # 2 panels + 2 colorbars
         # colorbar=False forces discrete legend even with numeric labels
         ax_basic_disc = ml.plot(style="basic", colorbar=False)
         self.assertIsNotNone(ax_basic_disc[0].get_legend())

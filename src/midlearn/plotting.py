@@ -1275,7 +1275,12 @@ def plot_midlist(
             target_ax.set_ylabel("effect")
             if ylim is not None:
                 target_ax.set_ylim(ylim)
-            if not use_cbar:
+            if use_cbar:
+                if not hide_legend:
+                    sm = ScalarMappable(norm=norm, cmap=cmap)
+                    sm.set_array([])
+                    target_ax.figure.colorbar(sm, ax=target_ax)
+            else:
                 target_ax.legend(frameon=False)
                 _apply_legend_mpl(target_ax, legend)
 
@@ -1338,10 +1343,6 @@ def plot_midlist(
                 _draw_one_term_series(ax, plottable_terms[0])
             else:
                 _draw_one_term_basic(ax, plottable_terms[0])
-                if use_cbar and not hide_legend:
-                    sm = ScalarMappable(norm=norm, cmap=cmap)
-                    sm.set_array([])
-                    ax.figure.colorbar(sm, ax=ax)
             return ax
 
         n = len(plottable_terms)
@@ -1357,10 +1358,6 @@ def plot_midlist(
         for j in range(n, len(flat_axes)):
             flat_axes[j].set_visible(False)
         fig.tight_layout()
-        if eff_style == "basic" and use_cbar and not hide_legend:
-            sm = ScalarMappable(norm=norm, cmap=cmap)
-            sm.set_array([])
-            fig.colorbar(sm, ax=flat_axes[:n].tolist())
         return flat_axes[:n]
 
     if isinstance(first, (MIDImportance, MIDSensitivity)):
