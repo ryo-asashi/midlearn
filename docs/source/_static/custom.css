@@ -26,3 +26,10 @@ html[data-theme="dark"] {
 dl.py > dt {
   border-radius: 4px;
 }
+
+/* Keep notebook output images proportional when scaled down */
+.cell_output img,
+.bd-article-container img {
+  max-width: 100%;
+  height: auto;
+}
