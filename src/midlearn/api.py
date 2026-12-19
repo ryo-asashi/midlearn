@@ -724,15 +724,15 @@ class _MIDTargetView(BaseEstimator):
         check_is_fitted(base)
         if target < 0 or target >= base.n_outputs_:
             raise IndexError(f"target={target} out of range for n_outputs_={base.n_outputs_}.")
-        self._base = base
-        self._target = int(target)
+        self.base = base
+        self.target = int(target)
         self.is_fitted_ = True
 
     def fit(self, X=None, y=None):
         raise TypeError("_MIDTargetView is a read-only view; call fit() on the parent MIDRegressor.")
 
     def __sklearn_is_fitted__(self) -> bool:
-        return bool(getattr(self._base, "is_fitted_", True))
+        return bool(getattr(self.base, "is_fitted_", True))
 
     @property
     def n_outputs_(self) -> int:
@@ -740,45 +740,45 @@ class _MIDTargetView(BaseEstimator):
 
     @property
     def link_(self):
-        return self._base.link_
+        return self.base.link_
 
     @property
     def feature_names_in_(self) -> list[str]:
-        return self._base.feature_names_in_
+        return self.base.feature_names_in_
 
     @property
     def n_features_in_(self) -> int:
-        return self._base.n_features_in_
+        return self.base.n_features_in_
 
     @property
     def main_encoders_(self):
-        return self._base.main_encoders_
+        return self.base.main_encoders_
 
     @property
     def inter_encoders_(self):
-        return self._base.inter_encoders_
+        return self.base.inter_encoders_
 
     @property
     def terms_(self) -> list[str]:
-        return self._base.terms_
+        return self.base.terms_
 
     @property
     def _train_X_(self) -> pd.DataFrame:
-        return self._base._train_X_
+        return self.base._train_X_
 
     @property
     def weights_(self) -> np.ndarray:
-        return self._base.weights_
+        return self.base.weights_
 
     @property
     def weights(self) -> np.ndarray:
-        return self._base.weights_
+        return self.base.weights_
 
     @property
     def intercept_(self) -> float:
-        if self._base.n_outputs_ == 1:
-            return float(self._base.intercept_)
-        return float(self._base.intercept_[self._target])
+        if self.base.n_outputs_ == 1:
+            return float(self.base.intercept_)
+        return float(self.base.intercept_[self.target])
 
     @property
     def intercept(self) -> float:
@@ -787,20 +787,20 @@ class _MIDTargetView(BaseEstimator):
     @property
     def coefs_(self) -> dict[str, np.ndarray]:
         out = {}
-        for t, c in self._base.coefs_.items():
-            out[t] = c[:, self._target].copy() if c.ndim == 2 else c.copy()
+        for t, c in self.base.coefs_.items():
+            out[t] = c[:, self.target].copy() if c.ndim == 2 else c.copy()
         return out
 
     @property
     def ratio_(self):
-        r = self._base.ratio_
+        r = self.base.ratio_
         if isinstance(r, dict):
             return {
-                k: (float(v[self._target]) if isinstance(v, np.ndarray) and v.ndim >= 1 else v)
+                k: (float(v[self.target]) if isinstance(v, np.ndarray) and v.ndim >= 1 else v)
                 for k, v in r.items()
             }
         if isinstance(r, np.ndarray) and r.ndim >= 1:
-            return float(r[self._target])
+            return float(r[self.target])
         return r
 
     @property
@@ -808,25 +808,25 @@ class _MIDTargetView(BaseEstimator):
         return self.ratio_
 
     def _validate_X(self, X) -> pd.DataFrame:
-        return self._base._validate_X(X)
+        return self.base._validate_X(X)
 
     def _reframe(self, data: pd.DataFrame) -> pd.DataFrame:
-        return self._base._reframe(data)
+        return self.base._reframe(data)
 
     def _encoder(self, tag: str, order: int = 1) -> NumericEncoder | FactorEncoder:
-        return self._base._encoder(tag, order=order)
+        return self.base._encoder(tag, order=order)
 
     def _canonical_term(self, term: str) -> str:
-        return self._base._canonical_term(term)
+        return self.base._canonical_term(term)
 
     def _expand_terms_spec(self, terms) -> list[str]:
-        return self._base._expand_terms_spec(terms)
+        return self.base._expand_terms_spec(terms)
 
     def terms(self, main_effects: bool = True, interactions: bool = True) -> list[str]:
-        return self._base.terms(main_effects=main_effects, interactions=interactions)
+        return self.base.terms(main_effects=main_effects, interactions=interactions)
 
     def _effect(self, term: str, x, y=None, target: int | None = None) -> np.ndarray:
-        return self._base._effect(term, x, y=y, target=self._target)
+        return self.base._effect(term, x, y=y, target=self.target)
 
     def _predict_internal(
         self,
@@ -835,8 +835,8 @@ class _MIDTargetView(BaseEstimator):
         terms: str | list[str] | None = None,
         target: int | None = None,
     ) -> np.ndarray:
-        return self._base._predict_internal(
-            X, output_type=output_type, terms=terms, target=self._target
+        return self.base._predict_internal(
+            X, output_type=output_type, terms=terms, target=self.target
         )
 
     def predict(
@@ -859,13 +859,13 @@ class _MIDTargetView(BaseEstimator):
         return {t: self.coefs_[self._canonical_term(t)].copy() for t in expanded}
 
     def subset(self, terms: str | list[str]) -> _MIDTargetView:
-        return _MIDTargetView(self._base.subset(terms), self._target)
+        return _MIDTargetView(self.base.subset(terms), self.target)
 
     def main_effects(self, terms: str | list[str] | None = None) -> pd.DataFrame | dict[str, pd.DataFrame]:
-        return self._base.main_effects(terms=terms, target=self._target)
+        return self.base.main_effects(terms=terms, target=self.target)
 
     def interaction_effects(self, terms: str | list[str] | None = None) -> pd.DataFrame | dict[str, pd.DataFrame]:
-        return self._base.interaction_effects(terms=terms, target=self._target)
+        return self.base.interaction_effects(terms=terms, target=self.target)
 
     def importance(self, data: pd.DataFrame | None = None, **kwargs) -> MIDImportance:
         kwargs.pop("target", None)
@@ -904,7 +904,7 @@ class _MIDTargetView(BaseEstimator):
         r = self.ratio_
         ratio_str = f"{r:.4f}" if isinstance(r, float) else f"working={r['working']:.4f}, response={r['response']:.4f}"
         lines = [
-            f"_MIDTargetView(target={self._target}, link='{self.link_.name}', terms={len(self.terms_)} [main={n_main}, inter={n_inter}])",
+            f"_MIDTargetView(target={self.target}, link='{self.link_.name}', terms={len(self.terms_)} [main={n_main}, inter={n_inter}])",
             f"  Uninterpreted ratio: {ratio_str}",
             f"  Intercept: {self.intercept_:.4g}",
         ]
@@ -942,7 +942,7 @@ class _MIDTargetView(BaseEstimator):
         return plotting.plotnine_effect(self, terms=terms, limits=limits, **kwargs)
 
     def __repr__(self) -> str:
-        return f"_MIDTargetView(target={self._target}, n_terms={len(self.terms_)})"
+        return f"_MIDTargetView(target={self.target}, n_terms={len(self.terms_)})"
 
 
 class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
