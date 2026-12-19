@@ -700,7 +700,7 @@ class TestMidlearnNative(unittest.TestCase):
 
 
 
-    def test_v022_lightweight_and_cmap_registration(self):
+    def test_lightweight_and_cmap_registration(self):
         import matplotlib as mpl
         from midlearn import register_colormaps
 
@@ -740,7 +740,7 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertIsNotNone(ax_p)
         plt.close("all")
 
-    def test_v022_unseen_categories_and_nan_inf_filtering(self):
+    def test_unseen_categories_and_nan_inf_filtering(self):
         import warnings
 
         # 1. Unseen category and NaN in FactorEncoder transform & predict
@@ -776,7 +776,7 @@ class TestMidlearnNative(unittest.TestCase):
         with self.assertRaises(ValueError):
             MIDRegressor(params_main=6).fit(self.X.iloc[:2], np.array([np.nan, np.inf]))
 
-    def test_v022_conditional_theme_two_colors(self):
+    def test_conditional_theme_two_colors(self):
         from midlearn import colortheme
 
         reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
@@ -799,6 +799,25 @@ class TestMidlearnNative(unittest.TestCase):
         ax_ov = cond.plot(theme="ukiyoe", color="#112233", points=False)
         self.assertEqual(ax_ov.lines[0].get_color(), "#112233")
         self.assertEqual(ax_ov.lines[-1].get_color(), expected[1])
+        plt.close("all")
+
+    def test_bar_plot_color_override(self):
+        import matplotlib.colors as mcolors
+
+        reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
+
+        ax_brk = reg.breakdown(row=0).plot(color="blue")
+        self.assertEqual(mcolors.to_hex(ax_brk.patches[0].get_facecolor()), "#0000ff")
+
+        ax_imp = reg.importance().plot(color="blue")
+        self.assertEqual(mcolors.to_hex(ax_imp.patches[0].get_facecolor()), "#0000ff")
+
+        ax_sens = reg.sensitivity().plot(color="black")
+        self.assertEqual(mcolors.to_hex(ax_sens.patches[0].get_facecolor()), "#000000")
+
+        ax_sens2 = reg.sensitivity().plot(color=("red", "green"))
+        self.assertEqual(mcolors.to_hex(ax_sens2.patches[0].get_facecolor()), "#ff0000")
+        self.assertEqual(mcolors.to_hex(ax_sens2.patches[-1].get_facecolor()), "#008000")
         plt.close("all")
 
 if __name__ == "__main__":

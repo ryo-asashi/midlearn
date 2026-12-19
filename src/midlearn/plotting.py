@@ -679,7 +679,10 @@ def plot_importance(
         from matplotlib.patches import Patch
 
         df_plot = imp_df.iloc[::-1]
-        if theme is not None:
+        color_override = kwargs.pop("color", None)
+        if color_override is not None:
+            ax.barh(df_plot["term"], df_plot["importance"], color=color_override, **kwargs)
+        elif theme is not None:
             th = _resolve_theme(theme, "sequential")
             if th.theme_type == "qualitative":
                 orders = sorted(df_plot["order"].unique())
@@ -833,9 +836,14 @@ def plot_breakdown(
     style = utils.match_arg(style, ["waterfall", "barplot"])
     brk_df = _prepare_breakdown_data(breakdown, terms=terms, max_nterms=max_nterms, others=others)
     df_plot = brk_df.iloc[::-1].reset_index(drop=True)
-    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
-    pos_col, neg_col = th.palette(2)
-    colors = [pos_col if v >= 0 else neg_col for v in df_plot["mid"]]
+    color_override = kwargs.pop("color", None)
+    if color_override is not None:
+        colors = color_override
+        pos_col = neg_col = None
+    else:
+        th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+        pos_col, neg_col = th.palette(2)
+        colors = [pos_col if v >= 0 else neg_col for v in df_plot["mid"]]
 
     ax = _get_ax(ax)
     if style == "waterfall":
@@ -873,10 +881,11 @@ def plot_breakdown(
     ax.set_xlim(x_lo - pad, x_hi + pad)
 
     legend_handles = []
-    if (df_plot["mid"] >= 0).any():
-        legend_handles.append(Patch(facecolor=pos_col, label="positive"))
-    if (df_plot["mid"] < 0).any():
-        legend_handles.append(Patch(facecolor=neg_col, label="negative"))
+    if pos_col is not None and neg_col is not None:
+        if (df_plot["mid"] >= 0).any():
+            legend_handles.append(Patch(facecolor=pos_col, label="positive"))
+        if (df_plot["mid"] < 0).any():
+            legend_handles.append(Patch(facecolor=neg_col, label="negative"))
     if legend_handles:
         ax.legend(handles=legend_handles, frameon=False)
     _apply_legend_mpl(ax, legend)
@@ -1063,8 +1072,15 @@ def plot_sensitivity(
         df = df.head(max_nterms)
     df_plot = df.iloc[::-1].reset_index(drop=True)
 
-    th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
-    c_su, c_sc = th.palette(2)
+    color_override = kwargs.pop("color", None)
+    if color_override is not None:
+        if isinstance(color_override, (list, tuple)) and len(color_override) == 2 and not isinstance(color_override[0], (int, float)):
+            c_su, c_sc = color_override[0], color_override[1]
+        else:
+            c_su = c_sc = color_override
+    else:
+        th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
+        c_su, c_sc = th.palette(2)
     y_pos = np.arange(len(df_plot))
     ax.barh(y_pos, df_plot["structural"], color=c_su, label="structural", **kwargs)
     ax.barh(y_pos, df_plot["correlative"], left=df_plot["structural"], color=c_sc, label="correlative", **kwargs)
