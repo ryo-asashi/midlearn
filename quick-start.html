@@ -456,7 +456,17 @@
                   
   <section id="quick-start">
 <h1>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading">#</a></h1>
+<p><a class="reference external" href="https://colab.research.google.com/github/ryo-asashi/midlearn/blob/main/docs/source/quick-start.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg" /></a></p>
 <p>This guide demonstrates how to interpret a <strong>scikit-learn</strong> model with strong 2-way interactions using <strong>midlearn</strong>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="k">if</span> <span class="s2">"google.colab"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+    <span class="o">%</span><span class="n">pip</span> <span class="n">install</span> <span class="o">-</span><span class="n">q</span> <span class="n">midlearn</span>
+</pre></div>
+</div>
+</div>
+</div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -548,13 +558,13 @@ Test Fidelity R2: 0.9924
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/5e9763ccc71ded3abc7f1a68673d47fb797c2aba202d54963afaca0dd43c13ab.png" src="_images/5e9763ccc71ded3abc7f1a68673d47fb797c2aba202d54963afaca0dd43c13ab.png" />
+<img alt="_images/7dd44b1a5dcff96d787feadff5f6673da7a1dceada9e17d80cfc303c1944213f.png" src="_images/7dd44b1a5dcff96d787feadff5f6673da7a1dceada9e17d80cfc303c1944213f.png" />
 </div>
 </div>
 </section>
 <section id="main-effects-2d-heatmap-3d-surface-persp">
 <h2>3. Main Effects, 2D Heatmap &amp; 3D Surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>)<a class="headerlink" href="#main-effects-2d-heatmap-3d-surface-persp" title="Link to this heading">#</a></h2>
-<p>Visualize 1D component functions and the dominant 2-way interaction <code class="docutils literal notranslate"><span class="pre">x1:x2</span></code> in both a 2D heatmap (<code class="docutils literal notranslate"><span class="pre">azurerose</span></code>) and a 3D perspective surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>).</p>
+<p>Visualize 1D component functions and the dominant 2-way interaction <code class="docutils literal notranslate"><span class="pre">x1:x2</span></code> in both a 2D heatmap and a 3D perspective surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">explainer</span><span class="o">.</span><span class="n">plot</span><span class="p">([</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">,</span> <span class="s2">"segment"</span><span class="p">])</span>

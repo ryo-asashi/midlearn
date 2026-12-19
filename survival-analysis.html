@@ -456,25 +456,44 @@
                   
   <section id="survival-analysis-with-survmidexplainer">
 <h1>Survival Analysis with <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code><a class="headerlink" href="#survival-analysis-with-survmidexplainer" title="Link to this heading">#</a></h1>
+<p><a class="reference external" href="https://colab.research.google.com/github/ryo-asashi/midlearn/blob/main/docs/source/survival-analysis.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg" /></a></p>
 <p><code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code> wraps survival models such as <code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code>’s <code class="docutils literal notranslate"><span class="pre">RandomSurvivalForest</span></code> (or <code class="docutils literal notranslate"><span class="pre">lifelines</span></code> models and custom <code class="docutils literal notranslate"><span class="pre">predict_fn(estimator,</span> <span class="pre">X,</span> <span class="pre">times)</span></code> callables) and decomposes the predicted survival probability matrix $S(t \mid X)$ across time points in one shot.</p>
-<section id="fit-a-survival-model-and-surrogate-survmidexplainer">
-<h2>1. Fit a Survival Model and Surrogate <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code><a class="headerlink" href="#fit-a-survival-model-and-surrogate-survmidexplainer" title="Link to this heading">#</a></h2>
-<p>This example requires <code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code> (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">scikit-survival</span></code>).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="k">if</span> <span class="s2">"google.colab"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+    <span class="o">%</span><span class="n">pip</span> <span class="n">install</span> <span class="o">-</span><span class="n">q</span> <span class="n">midlearn</span> <span class="n">scikit</span><span class="o">-</span><span class="n">survival</span>
+</pre></div>
+</div>
+</div>
+</div>
+<section id="load-data-fit-a-survival-model-and-fit-survmidexplainer">
+<h2>1. Load Data, Fit a Survival Model, and Fit <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code><a class="headerlink" href="#load-data-fit-a-survival-model-and-fit-survmidexplainer" title="Link to this heading">#</a></h2>
+<p>If running locally, install <code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code> first (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">scikit-survival</span></code>).</p>
+<p>Here we use the German Breast Cancer Study Group 2 (<code class="docutils literal notranslate"><span class="pre">GBSG2</span></code>) dataset included in <code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code>. Note that <code class="docutils literal notranslate"><span class="pre">fidelity_score(X)</span></code> reports the $R^2$ fidelity of the additive MID surrogate against the original <code class="docutils literal notranslate"><span class="pre">RandomSurvivalForest</span></code> predictions $S(t \mid X)$ (not survival prediction accuracy such as the C-index).</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sksurv.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_gbsg2</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sksurv.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomSurvivalForest</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sksurv.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">OneHotEncoder</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">midlearn</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurvMIDExplainer</span>
 
+<span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s2">"figure.dpi"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">100</span>
+
 <span class="n">X_raw</span><span class="p">,</span> <span class="n">y_surv</span> <span class="o">=</span> <span class="n">load_gbsg2</span><span class="p">()</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">OneHotEncoder</span><span class="p">()</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_raw</span><span class="p">)</span>
+
+<span class="n">event_rate</span> <span class="o">=</span> <span class="n">y_surv</span><span class="p">[</span><span class="s2">"cens"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Samples: </span><span class="si">{</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, Features: </span><span class="si">{</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">, Event rate: </span><span class="si">{</span><span class="n">event_rate</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="n">rsf</span> <span class="o">=</span> <span class="n">RandomSurvivalForest</span><span class="p">(</span>
     <span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">min_samples_leaf</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
 <span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y_surv</span><span class="p">)</span>
 
+<span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
 <span class="n">surv_mid</span> <span class="o">=</span> <span class="n">SurvMIDExplainer</span><span class="p">(</span>
     <span class="n">rsf</span><span class="p">,</span>
     <span class="n">n_times</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
@@ -482,38 +501,97 @@
     <span class="n">params_inter</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
     <span class="n">interactions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<span class="n">elapsed</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span>
 
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SurvMIDExplainer fit time (50 time points): </span><span class="si">{</span><span class="n">elapsed</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Fidelity R^2: </span><span class="si">{</span><span class="n">surv_mid</span><span class="o">.</span><span class="n">fidelity_score</span><span class="p">(</span><span class="n">X</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Fidelity R^2: 0.9337
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Samples: 686, Features: 9, Event rate: 43.6%
+SurvMIDExplainer fit time (50 time points): 0.39 s
+Fidelity R^2: 0.9721
 </pre></div>
 </div>
 </div>
 </div>
 </section>
-<section id="time-dependent-component-curves-variable-importance">
-<h2>2. Time-Dependent Component Curves &amp; Variable Importance<a class="headerlink" href="#time-dependent-component-curves-variable-importance" title="Link to this heading">#</a></h2>
-<p>With <code class="docutils literal notranslate"><span class="pre">style=&quot;series&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">intercept=True</span></code>, <code class="docutils literal notranslate"><span class="pre">surv_mid.plot()</span></code> places evaluation times on the horizontal axis and maps feature values to color, showing how each predictor shifts survival probability over time.</p>
+<section id="visual-fidelity-check-original-vs-surrogate-survival-curves">
+<h2>2. Visual Fidelity Check (Original vs. Surrogate Survival Curves)<a class="headerlink" href="#visual-fidelity-check-original-vs-surrogate-survival-curves" title="Link to this heading">#</a></h2>
+<p>Beyond the overall fidelity $R^2$, we can overlay the original <code class="docutils literal notranslate"><span class="pre">RandomSurvivalForest</span></code> survival curves and the <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code> surrogate predictions for a few representative observations (e.g., high-risk, median-risk, and low-risk patients).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">surv_mid</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">style</span><span class="o">=</span><span class="s2">"series"</span><span class="p">,</span> <span class="n">intercept</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">times</span> <span class="o">=</span> <span class="n">surv_mid</span><span class="o">.</span><span class="n">times_</span>
+<span class="n">rsf_curves</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">fn</span><span class="p">(</span><span class="n">times</span><span class="p">)</span> <span class="k">for</span> <span class="n">fn</span> <span class="ow">in</span> <span class="n">rsf</span><span class="o">.</span><span class="n">predict_survival_function</span><span class="p">(</span><span class="n">X</span><span class="p">)])</span>
+<span class="n">mid_curves</span> <span class="o">=</span> <span class="n">surv_mid</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 
-<span class="n">surv_mid</span><span class="o">.</span><span class="n">importance</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"variable"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">()</span>
+<span class="c1"># Pick low-, median-, and high-risk examples by predicted survival at the final time point</span>
+<span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">rsf_curves</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">sample_idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">order</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">],</span> <span class="n">order</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
+<span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"High risk"</span><span class="p">,</span> <span class="s2">"Median risk"</span><span class="p">,</span> <span class="s2">"Low risk"</span><span class="p">]</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">lbl</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sample_idx</span><span class="p">,</span> <span class="n">labels</span><span class="p">):</span>
+    <span class="n">line</span><span class="p">,</span> <span class="o">=</span> <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">rsf_curves</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">lbl</span><span class="si">}</span><span class="s2"> (RSF)"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">mid_curves</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">line</span><span class="o">.</span><span class="n">get_color</span><span class="p">(),</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">lbl</span><span class="si">}</span><span class="s2"> (MID)"</span><span class="p">)</span>
+
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Time"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Survival probability S(t | X)"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Original RSF vs. SurvMIDExplainer Surrogate"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">ncol</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">9</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<a class="reference internal image-reference" href="_images/68d24a1ddb9269ea8b0569f0b10d8fc7f250677ba688d38f1e5bc02ca1acb5cf.png"><img alt="_images/68d24a1ddb9269ea8b0569f0b10d8fc7f250677ba688d38f1e5bc02ca1acb5cf.png" height="1128" src="_images/68d24a1ddb9269ea8b0569f0b10d8fc7f250677ba688d38f1e5bc02ca1acb5cf.png" width="1423" />
-</a>
-<a class="reference internal image-reference" href="_images/1a4e358b24fbdadee22d069b9b5c27583012b752e709c23d71e3c62600230079.png"><img alt="_images/1a4e358b24fbdadee22d069b9b5c27583012b752e709c23d71e3c62600230079.png" height="385" src="_images/1a4e358b24fbdadee22d069b9b5c27583012b752e709c23d71e3c62600230079.png" width="583" />
-</a>
+<img alt="_images/62cc32d3dd410bf3f045c450f2d6f74ed6a0dc93db313b9033e114ad1ca82d8d.png" src="_images/62cc32d3dd410bf3f045c450f2d6f74ed6a0dc93db313b9033e114ad1ca82d8d.png" />
 </div>
 </div>
+</section>
+<section id="time-dependent-component-curves-variable-importance">
+<h2>3. Time-Dependent Component Curves &amp; Variable Importance<a class="headerlink" href="#time-dependent-component-curves-variable-importance" title="Link to this heading">#</a></h2>
+<p>With <code class="docutils literal notranslate"><span class="pre">style=&quot;series&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">intercept=True</span></code>, <code class="docutils literal notranslate"><span class="pre">surv_mid.plot()</span></code> places evaluation times on the horizontal axis and maps feature values to color, showing how each predictor shifts survival probability over time.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">surv_mid</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">style</span><span class="o">=</span><span class="s2">"series"</span><span class="p">,</span> <span class="n">intercept</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="_images/eaeed7fa1faca732210efcb60ac8a55c5914588a1a072927150348b83304e050.png" src="_images/eaeed7fa1faca732210efcb60ac8a55c5914588a1a072927150348b83304e050.png" />
+</div>
+</div>
+<p>To inspect how the contribution of each predictor evolves over time, we can evaluate and visualize the time-dependent term &amp; variable importance with <code class="docutils literal notranslate"><span class="pre">importance(by=&quot;term&quot;/&quot;variable&quot;)</span></code>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">surv_mid</span><span class="o">.</span><span class="n">importance</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"variable"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="_images/0c05e7be9dc06bd8ef56f6de88cf6bfe0a98b7161441375878162ff4fc5fee91.png" src="_images/0c05e7be9dc06bd8ef56f6de88cf6bfe0a98b7161441375878162ff4fc5fee91.png" />
+</div>
+</div>
+</section>
+<section id="using-custom-survival-models">
+<h2>4. Using Custom Survival Models<a class="headerlink" href="#using-custom-survival-models" title="Link to this heading">#</a></h2>
+<p>For models outside <code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code> (such as <code class="docutils literal notranslate"><span class="pre">lifelines</span></code> or custom survival models), supply a <code class="docutils literal notranslate"><span class="pre">predict_fn(estimator,</span> <span class="pre">X,</span> <span class="pre">times)</span></code> callable that returns a <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">len(times))</span></code> survival probability matrix:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">custom_predict_fn</span><span class="p">(</span><span class="n">estimator</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">times</span><span class="p">):</span>
+    <span class="c1"># Return array of shape (len(X), len(times))</span>
+    <span class="k">return</span> <span class="n">estimator</span><span class="o">.</span><span class="n">predict_survival_matrix</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span>
+
+<span class="n">surv_mid</span> <span class="o">=</span> <span class="n">SurvMIDExplainer</span><span class="p">(</span>
+    <span class="n">my_surv_model</span><span class="p">,</span>
+    <span class="n">predict_fn</span><span class="o">=</span><span class="n">custom_predict_fn</span><span class="p">,</span>
+    <span class="n">times</span><span class="o">=</span><span class="n">my_times</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>See the <a class="reference external" href="https://ryo-asashi.github.io/midlearn/">midlearn documentation</a> for the full <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code> API reference.</p>
 </section>
 </section>
 
@@ -564,8 +642,10 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fit-a-survival-model-and-surrogate-survmidexplainer">1. Fit a Survival Model and Surrogate <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-dependent-component-curves-variable-importance">2. Time-Dependent Component Curves &amp; Variable Importance</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#load-data-fit-a-survival-model-and-fit-survmidexplainer">1. Load Data, Fit a Survival Model, and Fit <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#visual-fidelity-check-original-vs-surrogate-survival-curves">2. Visual Fidelity Check (Original vs. Surrogate Survival Curves)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-dependent-component-curves-variable-importance">3. Time-Dependent Component Curves &amp; Variable Importance</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#using-custom-survival-models">4. Using Custom Survival Models</a></li>
 </ul>
   </nav></div>
 
