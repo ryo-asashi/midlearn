@@ -3,7 +3,7 @@ Cheatsheet
 
 A two-page visual reference covering the core ``midlearn`` API: fitting global surrogate models, visualizing component functions, post-hoc explanations, and ``MIDList`` collections.
 
-:download:`Download PDF (midlearn-cheatsheet.pdf) <_static/cheatsheet/midlearn-cheatsheet.pdf>`
+`Download PDF (midlearn-cheatsheet.pdf) <_static/cheatsheet/midlearn-cheatsheet.pdf>`_
 
 Page 1: Surrogate Fitting & Visualization
 -----------------------------------------
