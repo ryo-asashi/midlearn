@@ -36,14 +36,36 @@ except ImportError:  # pragma: no cover
         if not getattr(estimator, "is_fitted_", False):
             raise RuntimeError(f"This {type(estimator).__name__} instance is not fitted yet.")
 
-    def r2_score(y_true, y_pred, sample_weight=None) -> float:
+    def r2_score(
+        y_true,
+        y_pred,
+        sample_weight=None,
+        multioutput: str = "uniform_average",
+    ) -> float | np.ndarray:
         y_t = np.asarray(y_true, dtype=float)
         y_p = np.asarray(y_pred, dtype=float)
-        w = np.ones_like(y_t) if sample_weight is None else np.asarray(sample_weight, dtype=float)
-        y_mean = np.average(y_t, weights=w)
-        ss_res = np.sum(w * (y_t - y_p) ** 2)
-        ss_tot = np.sum(w * (y_t - y_mean) ** 2)
-        return float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 0.0
+        if y_t.ndim == 1:
+            w = np.ones(len(y_t), dtype=float) if sample_weight is None else np.asarray(sample_weight, dtype=float)
+            y_mean = np.average(y_t, weights=w)
+            ss_res = float(np.sum(w * (y_t - y_p) ** 2))
+            ss_tot = float(np.sum(w * (y_t - y_mean) ** 2))
+            return float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 0.0
+        w = np.ones(y_t.shape[0], dtype=float) if sample_weight is None else np.asarray(sample_weight, dtype=float)
+        w2 = w[:, None] if w.ndim == 1 else w
+        y_mean = np.average(y_t, axis=0, weights=w if w.ndim == 1 else None)
+        ss_res_vec = np.sum(w2 * (y_t - y_p) ** 2, axis=0)
+        ss_tot_vec = np.sum(w2 * (y_t - y_mean) ** 2, axis=0)
+        if multioutput == "variance_weighted":
+            denom = float(np.sum(ss_tot_vec))
+            return float(1.0 - np.sum(ss_res_vec) / denom) if denom > 0 else 0.0
+        r2_vec = np.ones(y_t.shape[1], dtype=float)
+        nz = ss_tot_vec > 0
+        r2_vec[nz] = 1.0 - ss_res_vec[nz] / ss_tot_vec[nz]
+        if multioutput == "raw_values":
+            return r2_vec
+        if multioutput == "uniform_average":
+            return float(np.mean(r2_vec))
+        raise ValueError(f"Unsupported multioutput={multioutput!r}.")
 
 from ._core import (
     LinkFunction,
@@ -296,19 +318,31 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
 
         fitted_vals = self.link_.inverse(eta_hat)
 
-        w_mean_work = np.average(y_work, axis=0, weights=w_arr)
-        ss_tot_work = float(np.sum(w_arr[:, None] * (y_work - w_mean_work) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_work - w_mean_work) ** 2))
-        ss_res_work = float(np.sum(w_arr[:, None] * (y_work - eta_hat) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_work - eta_hat) ** 2))
-        ratio_work = ss_res_work / ss_tot_work if ss_tot_work > 0 else 0.0
+        def _compute_ratios(y_true_arr, y_pred_arr):
+            if self.n_outputs_ > 1:
+                w_mean = np.average(y_true_arr, axis=0, weights=w_arr)
+                ss_tot_vec = np.sum(w_arr[:, None] * (y_true_arr - w_mean) ** 2, axis=0)
+                ss_res_vec = np.sum(w_arr[:, None] * (y_true_arr - y_pred_arr) ** 2, axis=0)
+                ss_tot = float(np.sum(ss_tot_vec))
+                ss_res = float(np.sum(ss_res_vec))
+                ratio_all = ss_res / ss_tot if ss_tot > 0 else 0.0
+                ratio_vec = np.divide(ss_res_vec, ss_tot_vec, out=np.zeros_like(ss_res_vec, dtype=float), where=ss_tot_vec > 0)
+                return ratio_all, ratio_vec
+            w_mean = np.average(y_true_arr, axis=0, weights=w_arr)
+            ss_tot = float(np.sum(w_arr * (y_true_arr - w_mean) ** 2))
+            ss_res = float(np.sum(w_arr * (y_true_arr - y_pred_arr) ** 2))
+            ratio_all = ss_res / ss_tot if ss_tot > 0 else 0.0
+            return ratio_all, np.array([ratio_all], dtype=float)
+
+        ratio_work, ratio_work_vec = _compute_ratios(y_work, eta_hat)
 
         if self.link_.name == "identity":
             self.ratio_ = ratio_work
+            self.ratio_per_target_ = ratio_work_vec
         else:
-            w_mean_resp = np.average(y_arr, axis=0, weights=w_arr)
-            ss_tot_resp = float(np.sum(w_arr[:, None] * (y_arr - w_mean_resp) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_arr - w_mean_resp) ** 2))
-            ss_res_resp = float(np.sum(w_arr[:, None] * (y_arr - fitted_vals) ** 2) if self.n_outputs_ > 1 else np.sum(w_arr * (y_arr - fitted_vals) ** 2))
-            ratio_resp = ss_res_resp / ss_tot_resp if ss_tot_resp > 0 else 0.0
+            ratio_resp, ratio_resp_vec = _compute_ratios(y_arr, fitted_vals)
             self.ratio_ = {"working": ratio_work, "response": ratio_resp}
+            self.ratio_per_target_ = {"working": ratio_work_vec, "response": ratio_resp_vec}
 
         if self.verbose >= 1:
             r_msg = f"{ratio_work:.4f}" if isinstance(self.ratio_, float) else f"working={ratio_work:.4f}"
@@ -793,6 +827,11 @@ class _MIDTargetView(BaseEstimator):
 
     @property
     def ratio_(self):
+        rpt = getattr(self.base, "ratio_per_target_", None)
+        if isinstance(rpt, dict):
+            return {k: float(v[self.target]) for k, v in rpt.items()}
+        if isinstance(rpt, np.ndarray) and rpt.ndim >= 1:
+            return float(rpt[self.target])
         r = self.base.ratio_
         if isinstance(r, dict):
             return {
@@ -1058,12 +1097,23 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         self.estimator_ = self.estimator
         return self
 
-    def fidelity_score(self, X, y=None, sample_weight=None) -> float:
+    def fidelity_score(
+        self,
+        X,
+        y=None,
+        sample_weight=None,
+        multioutput: str = "variance_weighted",
+    ) -> float | np.ndarray:
         """Compute R-squared fidelity between the black-box estimator and surrogate."""
         check_is_fitted(self)
         if y is None:
             y = self._predict_y_estimator(X)
-        return r2_score(y_true=y, y_pred=self.predict(X), sample_weight=sample_weight)
+        return r2_score(
+            y_true=y,
+            y_pred=self.predict(X),
+            sample_weight=sample_weight,
+            multioutput=multioutput,
+        )
 
 
 class SurvMIDExplainer(MIDExplainer):
