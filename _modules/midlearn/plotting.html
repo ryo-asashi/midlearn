@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>midlearn.plotting &#8212; midlearn 0.2.2 documentation</title>
+    <title>midlearn.plotting &#8212; midlearn 0.2.3 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1c17f339"></script>
+    <script src="../../_static/documentation_options.js?v=b557875f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = '_modules/midlearn/plotting';</script>
@@ -49,7 +49,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.2" />
+  <meta name="docsearch:version" content="0.2.3" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -147,6 +147,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../cheatsheet.html">
+    Cheatsheet
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../quick-start.html">
     Quick Start
   </a>
@@ -170,13 +177,6 @@
 <li class="nav-item ">
   <a class="nav-link nav-external" href="https://ryo-asashi.github.io/midr/">
     R API - midr
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-external" href="https://ryo-asashi.github.io/midnight/">
-    R API - midnight
   </a>
 </li>
 
@@ -292,6 +292,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../cheatsheet.html">
+    Cheatsheet
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../quick-start.html">
     Quick Start
   </a>
@@ -315,13 +322,6 @@
 <li class="nav-item ">
   <a class="nav-link nav-external" href="https://ryo-asashi.github.io/midr/">
     R API - midr
-  </a>
-</li>
-
-
-<li class="nav-item ">
-  <a class="nav-link nav-external" href="https://ryo-asashi.github.io/midnight/">
-    R API - midnight
   </a>
 </li>
 
@@ -1125,7 +1125,10 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.patches</span><span class="w"> </span><span class="kn">import</span> <span class="n">Patch</span>
 
         <span class="n">df_plot</span> <span class="o">=</span> <span class="n">imp_df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">color_override</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">color_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">barh</span><span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"term"</span><span class="p">],</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"importance"</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">color_override</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span><span class="p">,</span> <span class="s2">"sequential"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">th</span><span class="o">.</span><span class="n">theme_type</span> <span class="o">==</span> <span class="s2">"qualitative"</span><span class="p">:</span>
                 <span class="n">orders</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"order"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">())</span>
@@ -1282,9 +1285,14 @@
     <span class="n">style</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">match_arg</span><span class="p">(</span><span class="n">style</span><span class="p">,</span> <span class="p">[</span><span class="s2">"waterfall"</span><span class="p">,</span> <span class="s2">"barplot"</span><span class="p">])</span>
     <span class="n">brk_df</span> <span class="o">=</span> <span class="n">_prepare_breakdown_data</span><span class="p">(</span><span class="n">breakdown</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="n">max_nterms</span><span class="p">,</span> <span class="n">others</span><span class="o">=</span><span class="n">others</span><span class="p">)</span>
     <span class="n">df_plot</span> <span class="o">=</span> <span class="n">brk_df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span> <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
-    <span class="n">pos_col</span><span class="p">,</span> <span class="n">neg_col</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
-    <span class="n">colors</span> <span class="o">=</span> <span class="p">[</span><span class="n">pos_col</span> <span class="k">if</span> <span class="n">v</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">neg_col</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]]</span>
+    <span class="n">color_override</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">color_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">colors</span> <span class="o">=</span> <span class="n">color_override</span>
+        <span class="n">pos_col</span> <span class="o">=</span> <span class="n">neg_col</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span> <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
+        <span class="n">pos_col</span><span class="p">,</span> <span class="n">neg_col</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">colors</span> <span class="o">=</span> <span class="p">[</span><span class="n">pos_col</span> <span class="k">if</span> <span class="n">v</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">neg_col</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]]</span>
 
     <span class="n">ax</span> <span class="o">=</span> <span class="n">_get_ax</span><span class="p">(</span><span class="n">ax</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">style</span> <span class="o">==</span> <span class="s2">"waterfall"</span><span class="p">:</span>
@@ -1322,10 +1330,11 @@
     <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">x_lo</span> <span class="o">-</span> <span class="n">pad</span><span class="p">,</span> <span class="n">x_hi</span> <span class="o">+</span> <span class="n">pad</span><span class="p">)</span>
 
     <span class="n">legend_handles</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">if</span> <span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">legend_handles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Patch</span><span class="p">(</span><span class="n">facecolor</span><span class="o">=</span><span class="n">pos_col</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"positive"</span><span class="p">))</span>
-    <span class="k">if</span> <span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">legend_handles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Patch</span><span class="p">(</span><span class="n">facecolor</span><span class="o">=</span><span class="n">neg_col</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"negative"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">pos_col</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">neg_col</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">legend_handles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Patch</span><span class="p">(</span><span class="n">facecolor</span><span class="o">=</span><span class="n">pos_col</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"positive"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">legend_handles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Patch</span><span class="p">(</span><span class="n">facecolor</span><span class="o">=</span><span class="n">neg_col</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"negative"</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">legend_handles</span><span class="p">:</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">handles</span><span class="o">=</span><span class="n">legend_handles</span><span class="p">,</span> <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">_apply_legend_mpl</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">legend</span><span class="p">)</span>
@@ -1518,11 +1527,21 @@
         <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="n">max_nterms</span><span class="p">)</span>
     <span class="n">df_plot</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span> <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
-    <span class="n">c_su</span><span class="p">,</span> <span class="n">c_sc</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">color_override</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">color_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">color_override</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">color_override</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">color_override</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+            <span class="n">c_su</span><span class="p">,</span> <span class="n">c_sc</span> <span class="o">=</span> <span class="n">color_override</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">color_override</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">c_su</span> <span class="o">=</span> <span class="n">c_sc</span> <span class="o">=</span> <span class="n">color_override</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span> <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
+        <span class="n">c_su</span><span class="p">,</span> <span class="n">c_sc</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="n">y_pos</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">df_plot</span><span class="p">))</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">barh</span><span class="p">(</span><span class="n">y_pos</span><span class="p">,</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"structural"</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">c_su</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"structural"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">barh</span><span class="p">(</span><span class="n">y_pos</span><span class="p">,</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"correlative"</span><span class="p">],</span> <span class="n">left</span><span class="o">=</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"structural"</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">c_sc</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"correlative"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">s_vals</span> <span class="o">=</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"structural"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">c_vals</span> <span class="o">=</span> <span class="n">df_plot</span><span class="p">[</span><span class="s2">"correlative"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">left_corr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">c_vals</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">s_vals</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">s_vals</span><span class="p">))</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">barh</span><span class="p">(</span><span class="n">y_pos</span><span class="p">,</span> <span class="n">s_vals</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">c_su</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"structural"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">barh</span><span class="p">(</span><span class="n">y_pos</span><span class="p">,</span> <span class="n">c_vals</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="n">left_corr</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">c_sc</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"correlative"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#808080"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">(</span><span class="n">y_pos</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_yticklabels</span><span class="p">(</span><span class="n">df_plot</span><span class="p">[</span><span class="s2">"term"</span><span class="p">])</span>
@@ -1733,7 +1752,12 @@
             <span class="n">target_ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"effect"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">ylim</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">target_ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="n">ylim</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">use_cbar</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">use_cbar</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">hide_legend</span><span class="p">:</span>
+                    <span class="n">sm</span> <span class="o">=</span> <span class="n">ScalarMappable</span><span class="p">(</span><span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="n">cmap</span><span class="p">)</span>
+                    <span class="n">sm</span><span class="o">.</span><span class="n">set_array</span><span class="p">([])</span>
+                    <span class="n">target_ax</span><span class="o">.</span><span class="n">figure</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">sm</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">target_ax</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
                 <span class="n">target_ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="n">_apply_legend_mpl</span><span class="p">(</span><span class="n">target_ax</span><span class="p">,</span> <span class="n">legend</span><span class="p">)</span>
 
@@ -1796,10 +1820,6 @@
                 <span class="n">_draw_one_term_series</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">plottable_terms</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">_draw_one_term_basic</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">plottable_terms</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-                <span class="k">if</span> <span class="n">use_cbar</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">hide_legend</span><span class="p">:</span>
-                    <span class="n">sm</span> <span class="o">=</span> <span class="n">ScalarMappable</span><span class="p">(</span><span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="n">cmap</span><span class="p">)</span>
-                    <span class="n">sm</span><span class="o">.</span><span class="n">set_array</span><span class="p">([])</span>
-                    <span class="n">ax</span><span class="o">.</span><span class="n">figure</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">sm</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">ax</span>
 
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">plottable_terms</span><span class="p">)</span>
@@ -1815,10 +1835,6 @@
         <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">flat_axes</span><span class="p">)):</span>
             <span class="n">flat_axes</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">eff_style</span> <span class="o">==</span> <span class="s2">"basic"</span> <span class="ow">and</span> <span class="n">use_cbar</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">hide_legend</span><span class="p">:</span>
-            <span class="n">sm</span> <span class="o">=</span> <span class="n">ScalarMappable</span><span class="p">(</span><span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="n">cmap</span><span class="p">)</span>
-            <span class="n">sm</span><span class="o">.</span><span class="n">set_array</span><span class="p">([])</span>
-            <span class="n">fig</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">sm</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">flat_axes</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
         <span class="k">return</span> <span class="n">flat_axes</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span>
 
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="p">(</span><span class="n">MIDImportance</span><span class="p">,</span> <span class="n">MIDSensitivity</span><span class="p">)):</span>
@@ -2191,16 +2207,27 @@
     <span class="n">_require_plotnine</span><span class="p">()</span>
     <span class="n">style</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">match_arg</span><span class="p">(</span><span class="n">style</span><span class="p">,</span> <span class="p">[</span><span class="s2">"waterfall"</span><span class="p">,</span> <span class="s2">"barplot"</span><span class="p">])</span>
     <span class="n">brk_df</span> <span class="o">=</span> <span class="n">_prepare_breakdown_data</span><span class="p">(</span><span class="n">breakdown</span><span class="p">,</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="n">max_nterms</span><span class="p">,</span> <span class="n">others</span><span class="o">=</span><span class="n">others</span><span class="p">)</span>
+    <span class="n">fill_override</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"fill"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">th</span> <span class="o">=</span> <span class="n">_resolve_theme</span><span class="p">(</span><span class="n">theme</span> <span class="k">if</span> <span class="n">theme</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="s2">"qualitative"</span><span class="p">)</span>
     <span class="n">pos_col</span><span class="p">,</span> <span class="n">neg_col</span> <span class="o">=</span> <span class="n">th</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">style</span> <span class="o">==</span> <span class="s2">"barplot"</span><span class="p">:</span>
         <span class="n">brk_df</span><span class="p">[</span><span class="s2">"term"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="n">brk_df</span><span class="p">[</span><span class="s2">"term"</span><span class="p">],</span> <span class="n">categories</span><span class="o">=</span><span class="n">brk_df</span><span class="p">[</span><span class="s2">"term"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">ordered</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">brk_df</span><span class="p">[</span><span class="s2">"sign"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">brk_df</span><span class="p">[</span><span class="s2">"mid"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"positive"</span><span class="p">,</span> <span class="s2">"negative"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">fill_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">p_bp</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">p9</span><span class="o">.</span><span class="n">ggplot</span><span class="p">(</span><span class="n">brk_df</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s2">"term"</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"mid"</span><span class="p">))</span>
+                <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_hline</span><span class="p">,</span> <span class="n">yintercept</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">linetype</span><span class="o">=</span><span class="s2">"dashed"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#808080"</span><span class="p">)</span>
+                <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_col</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="n">fill_override</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">p_bp</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">p9</span><span class="o">.</span><span class="n">ggplot</span><span class="p">(</span><span class="n">brk_df</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s2">"term"</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"mid"</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">"sign"</span><span class="p">))</span>
+                <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_hline</span><span class="p">,</span> <span class="n">yintercept</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">linetype</span><span class="o">=</span><span class="s2">"dashed"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#808080"</span><span class="p">)</span>
+                <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_col</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+                <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_fill_manual</span><span class="p">(</span><span class="n">values</span><span class="o">=</span><span class="p">{</span><span class="s2">"positive"</span><span class="p">:</span> <span class="n">pos_col</span><span class="p">,</span> <span class="s2">"negative"</span><span class="p">:</span> <span class="n">neg_col</span><span class="p">})</span>
+            <span class="p">)</span>
         <span class="n">p_bp</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">p9</span><span class="o">.</span><span class="n">ggplot</span><span class="p">(</span><span class="n">brk_df</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s2">"term"</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"mid"</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">"sign"</span><span class="p">))</span>
-            <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_hline</span><span class="p">,</span> <span class="n">yintercept</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">linetype</span><span class="o">=</span><span class="s2">"dashed"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#808080"</span><span class="p">)</span>
-            <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_col</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-            <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_fill_manual</span><span class="p">(</span><span class="n">values</span><span class="o">=</span><span class="p">{</span><span class="s2">"positive"</span><span class="p">:</span> <span class="n">pos_col</span><span class="p">,</span> <span class="s2">"negative"</span><span class="p">:</span> <span class="n">neg_col</span><span class="p">})</span>
+            <span class="n">p_bp</span>
             <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_y_continuous</span><span class="p">(</span><span class="n">expand</span><span class="o">=</span><span class="p">(</span><span class="mf">0.08</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
             <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">coord_flip</span><span class="p">()</span>
             <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">labs</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"effect"</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
@@ -2234,10 +2261,14 @@
             <span class="n">data</span><span class="o">=</span><span class="n">conn_df</span><span class="p">,</span>
             <span class="o">**</span><span class="n">conn_kw</span><span class="p">,</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">fill_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">rect_layer</span> <span class="o">=</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_rect</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="s2">"xmax"</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="s2">"ymin"</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="s2">"ymax"</span><span class="p">),</span> <span class="n">fill</span><span class="o">=</span><span class="n">fill_override</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">p_wf</span> <span class="o">=</span> <span class="n">p</span> <span class="o">+</span> <span class="n">rect_layer</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">rect_layer</span> <span class="o">=</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_rect</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="s2">"xmax"</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="s2">"ymin"</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="s2">"ymax"</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">"sign"</span><span class="p">),</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">p_wf</span> <span class="o">=</span> <span class="n">p</span> <span class="o">+</span> <span class="n">rect_layer</span> <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_fill_manual</span><span class="p">(</span><span class="n">values</span><span class="o">=</span><span class="p">{</span><span class="s2">"positive"</span><span class="p">:</span> <span class="n">pos_col</span><span class="p">,</span> <span class="s2">"negative"</span><span class="p">:</span> <span class="n">neg_col</span><span class="p">})</span>
     <span class="n">p_wf</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">p</span>
-        <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_rect</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="s2">"xmax"</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="s2">"ymin"</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="s2">"ymax"</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">"sign"</span><span class="p">),</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_fill_manual</span><span class="p">(</span><span class="n">values</span><span class="o">=</span><span class="p">{</span><span class="s2">"positive"</span><span class="p">:</span> <span class="n">pos_col</span><span class="p">,</span> <span class="s2">"negative"</span><span class="p">:</span> <span class="n">neg_col</span><span class="p">})</span>
+        <span class="n">p_wf</span>
         <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_x_continuous</span><span class="p">(</span><span class="n">expand</span><span class="o">=</span><span class="p">(</span><span class="mf">0.08</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
         <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">scale_y_continuous</span><span class="p">(</span><span class="n">breaks</span><span class="o">=</span><span class="n">y_pos</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">labels</span><span class="o">=</span><span class="n">df_wf</span><span class="p">[</span><span class="s2">"term"</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
         <span class="o">+</span> <span class="n">p9</span><span class="o">.</span><span class="n">labs</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s2">"yhat (link)"</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
@@ -2277,7 +2308,7 @@
     <span class="n">p</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">p9</span><span class="o">.</span><span class="n">ggplot</span><span class="p">(</span><span class="n">con_df</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="s2">".id"</span><span class="p">))</span>
         <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_line</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_line</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">pd_curve</span><span class="p">,</span> <span class="n">inherit_aes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">mean_color</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">1.1</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_line</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">pd_curve</span><span class="p">,</span> <span class="n">inherit_aes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">mean_color</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">1.1</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">points</span><span class="p">:</span>
         <span class="n">p</span> <span class="o">=</span> <span class="n">p</span> <span class="o">+</span> <span class="n">_safe_geom</span><span class="p">(</span><span class="n">p9</span><span class="o">.</span><span class="n">geom_point</span><span class="p">,</span> <span class="n">p9</span><span class="o">.</span><span class="n">aes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">var</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"yhat"</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">obs_df</span><span class="p">,</span> <span class="n">inherit_aes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#1A1A1A"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
