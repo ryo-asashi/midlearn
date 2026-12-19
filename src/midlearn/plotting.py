@@ -1082,8 +1082,11 @@ def plot_sensitivity(
         th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
         c_su, c_sc = th.palette(2)
     y_pos = np.arange(len(df_plot))
-    ax.barh(y_pos, df_plot["structural"], color=c_su, label="structural", **kwargs)
-    ax.barh(y_pos, df_plot["correlative"], left=df_plot["structural"], color=c_sc, label="correlative", **kwargs)
+    s_vals = df_plot["structural"].to_numpy(dtype=float)
+    c_vals = df_plot["correlative"].to_numpy(dtype=float)
+    left_corr = np.where(c_vals >= 0.0, np.maximum(0.0, s_vals), np.minimum(0.0, s_vals))
+    ax.barh(y_pos, s_vals, color=c_su, label="structural", **kwargs)
+    ax.barh(y_pos, c_vals, left=left_corr, color=c_sc, label="correlative", **kwargs)
     ax.axvline(0.0, color="#808080", linewidth=0.8)
     ax.set_yticks(y_pos)
     ax.set_yticklabels(df_plot["term"])
@@ -1745,16 +1748,27 @@ def plotnine_breakdown(
     _require_plotnine()
     style = utils.match_arg(style, ["waterfall", "barplot"])
     brk_df = _prepare_breakdown_data(breakdown, terms=terms, max_nterms=max_nterms, others=others)
+    fill_override = kwargs.pop("fill", None)
     th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
     pos_col, neg_col = th.palette(2)
     if style == "barplot":
         brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
         brk_df["sign"] = np.where(brk_df["mid"] >= 0, "positive", "negative")
+        if fill_override is not None:
+            p_bp = (
+                p9.ggplot(brk_df, p9.aes(x="term", y="mid"))
+                + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+                + _safe_geom(p9.geom_col, fill=fill_override, **kwargs)
+            )
+        else:
+            p_bp = (
+                p9.ggplot(brk_df, p9.aes(x="term", y="mid", fill="sign"))
+                + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
+                + _safe_geom(p9.geom_col, **kwargs)
+                + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
+            )
         p_bp = (
-            p9.ggplot(brk_df, p9.aes(x="term", y="mid", fill="sign"))
-            + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
-            + _safe_geom(p9.geom_col, **kwargs)
-            + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
+            p_bp
             + p9.scale_y_continuous(expand=(0.08, 0))
             + p9.coord_flip()
             + p9.labs(x="", y="effect", fill="")
@@ -1788,10 +1802,14 @@ def plotnine_breakdown(
             data=conn_df,
             **conn_kw,
         )
+    if fill_override is not None:
+        rect_layer = _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax"), fill=fill_override, **kwargs)
+        p_wf = p + rect_layer
+    else:
+        rect_layer = _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="sign"), **kwargs)
+        p_wf = p + rect_layer + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
     p_wf = (
-        p
-        + _safe_geom(p9.geom_rect, p9.aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="sign"), **kwargs)
-        + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
+        p_wf
         + p9.scale_x_continuous(expand=(0.08, 0))
         + p9.scale_y_continuous(breaks=y_pos.tolist(), labels=df_wf["term"].tolist())
         + p9.labs(x="yhat (link)", y="", fill="")

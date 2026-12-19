@@ -740,7 +740,7 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertIsNotNone(ax_p)
         plt.close("all")
 
-    def test_unseen_categories_and_nan_inf_filtering(self):
+    def test_v022_unseen_categories_and_nan_inf_filtering(self):
         import warnings
 
         # 1. Unseen category and NaN in FactorEncoder transform & predict
@@ -776,7 +776,7 @@ class TestMidlearnNative(unittest.TestCase):
         with self.assertRaises(ValueError):
             MIDRegressor(params_main=6).fit(self.X.iloc[:2], np.array([np.nan, np.inf]))
 
-    def test_conditional_theme_two_colors(self):
+    def test_v022_conditional_theme_two_colors(self):
         from midlearn import colortheme
 
         reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
@@ -801,7 +801,7 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(ax_ov.lines[-1].get_color(), expected[1])
         plt.close("all")
 
-    def test_bar_plot_color_override(self):
+    def test_v022_bar_plot_color_override(self):
         import matplotlib.colors as mcolors
 
         reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
@@ -818,6 +818,17 @@ class TestMidlearnNative(unittest.TestCase):
         ax_sens2 = reg.sensitivity().plot(color=("red", "green"))
         self.assertEqual(mcolors.to_hex(ax_sens2.patches[0].get_facecolor()), "#ff0000")
         self.assertEqual(mcolors.to_hex(ax_sens2.patches[-1].get_facecolor()), "#008000")
+
+        # Negative correlative component extends left from 0 (matching plotnine stack)
+        sens_obj = reg.sensitivity()
+        sens_obj.sensitivity.loc[sens_obj.sensitivity.index[0], "structural"] = 0.6
+        sens_obj.sensitivity.loc[sens_obj.sensitivity.index[0], "correlative"] = -0.2
+        ax_neg = sens_obj.plot()
+        n_rows = len(sens_obj.sensitivity)
+        # First row in sensitivity is plotted last (top bar)
+        corr_patch = ax_neg.patches[2 * n_rows - 1]
+        self.assertAlmostEqual(corr_patch.get_x(), 0.0, places=6)
+        self.assertAlmostEqual(corr_patch.get_width(), -0.2, places=6)
         plt.close("all")
 
 if __name__ == "__main__":
