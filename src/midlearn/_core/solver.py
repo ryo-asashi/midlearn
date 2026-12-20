@@ -77,7 +77,7 @@ def _solve_normal_or_ls(
         if penalty > 0 and R_a is not None and R_a.size > 0:
             A = A + penalty * (R_a.T @ R_a)
         if C_a is not None and C_a.size > 0:
-            A = A + (centering_penalty * n) * (C_a.T @ C_a)
+            A = A + (centering_penalty * (n * n)) * (C_a.T @ C_a)
         rhs = Xw.T @ y_2d
         try:
             c_fac, lower = linalg.cho_factor(A, check_finite=False)
@@ -100,7 +100,7 @@ def _solve_normal_or_ls(
         y_stack.append(np.zeros((R_a.shape[0], d), dtype=float))
 
     if C_a is not None and C_a.size > 0:
-        X_stack.append(np.sqrt(centering_penalty * n) * C_a)
+        X_stack.append((np.sqrt(centering_penalty) * n) * C_a)
         y_stack.append(np.zeros((C_a.shape[0], d), dtype=float))
 
     X_aug = np.vstack(X_stack)
