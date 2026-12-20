@@ -444,7 +444,7 @@ class TestMidlearnNative(unittest.TestCase):
         # 7. breakdown legend, solid default connectors, and customizable connectors
         ax_wf_ai = brk.plot(theme="ai")
         self.assertIsNotNone(ax_wf_ai.get_legend())
-        cs_chk = np.cumsum(np.r_[brk.intercept, brk.breakdown["mid"].to_numpy()])
+        cs_chk = np.cumsum(np.r_[brk.intercept, brk.breakdown["effect"].to_numpy()])
         xlim_lo, xlim_hi = ax_wf_ai.get_xlim()
         self.assertLess(xlim_lo, float(np.min(cs_chk)))
         self.assertGreater(xlim_hi, float(np.max(cs_chk)))
@@ -533,7 +533,7 @@ class TestMidlearnNative(unittest.TestCase):
         brk1_compat = MIDBreakdown(reg, rows=2, target=1)
         self.assertIsInstance(brk1_compat, MIDBreakdown)
         brk1_row_kw = MIDBreakdown(reg, row=2, target=1)
-        self.assertTrue(np.allclose(brk1_compat.breakdown["mid"], brk1_row_kw.breakdown["mid"]))
+        self.assertTrue(np.allclose(brk1_compat.breakdown["effect"], brk1_row_kw.breakdown["effect"]))
 
         # Plotting auto-dispatched MIDLists & model MIDList
         ax_m = reg.plot()

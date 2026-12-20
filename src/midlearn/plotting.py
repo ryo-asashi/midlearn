@@ -776,16 +776,16 @@ def _prepare_breakdown_data(
     use_others = False
     if terms is not None:
         in_t = brk_df["term"].isin(terms)
-        others_val += float(brk_df[~in_t]["mid"].sum())
+        others_val += float(brk_df[~in_t]["effect"].sum())
         if not brk_df[~in_t].empty:
             use_others = True
         brk_df = brk_df[in_t].copy()
     if max_nterms is not None and len(brk_df) > max_nterms:
-        others_val += float(brk_df.iloc[max_nterms - 1 :]["mid"].sum())
+        others_val += float(brk_df.iloc[max_nterms - 1 :]["effect"].sum())
         brk_df = brk_df.head(max_nterms - 1).copy()
         use_others = True
     if use_others:
-        brk_df = pd.concat([brk_df, pd.DataFrame({"term": [others], "mid": [others_val]})], ignore_index=True)
+        brk_df = pd.concat([brk_df, pd.DataFrame({"term": [others], "effect": [others_val], "order": [1]})], ignore_index=True)
     return brk_df
 
 
@@ -843,14 +843,14 @@ def plot_breakdown(
     else:
         th = _resolve_theme(theme if theme is not None else "ukiyoe", "qualitative")
         pos_col, neg_col = th.palette(2)
-        colors = [pos_col if v >= 0 else neg_col for v in df_plot["mid"]]
+        colors = [pos_col if v >= 0 else neg_col for v in df_plot["effect"]]
 
     ax = _get_ax(ax)
     if style == "waterfall":
         intercept = breakdown.intercept
-        cs = np.cumsum(np.r_[intercept, brk_df["mid"].to_numpy()])
+        cs = np.cumsum(np.r_[intercept, brk_df["effect"].to_numpy()])
         starts = cs[:-1][::-1]
-        widths = brk_df["mid"].to_numpy()[::-1]
+        widths = brk_df["effect"].to_numpy()[::-1]
         y_pos = np.arange(len(df_plot))
         ax.axvline(intercept, color="#666666", linestyle="--", linewidth=0.9)
         if connectors and len(y_pos) > 1:
@@ -871,10 +871,10 @@ def plot_breakdown(
         x_hi = float(max(np.max(cs), intercept))
     else:
         ax.axvline(0.0, color="#808080", linestyle="--", linewidth=0.8)
-        ax.barh(df_plot["term"], df_plot["mid"], color=colors, **kwargs)
+        ax.barh(df_plot["term"], df_plot["effect"], color=colors, **kwargs)
         ax.set_xlabel("effect")
-        x_lo = float(min(0.0, df_plot["mid"].min()))
-        x_hi = float(max(0.0, df_plot["mid"].max()))
+        x_lo = float(min(0.0, df_plot["effect"].min()))
+        x_hi = float(max(0.0, df_plot["effect"].max()))
 
     span = x_hi - x_lo
     pad = 0.08 * span if span > 0 else 0.5
@@ -882,9 +882,9 @@ def plot_breakdown(
 
     legend_handles = []
     if pos_col is not None and neg_col is not None:
-        if (df_plot["mid"] >= 0).any():
+        if (df_plot["effect"] >= 0).any():
             legend_handles.append(Patch(facecolor=pos_col, label="positive"))
-        if (df_plot["mid"] < 0).any():
+        if (df_plot["effect"] < 0).any():
             legend_handles.append(Patch(facecolor=neg_col, label="negative"))
     if legend_handles:
         ax.legend(handles=legend_handles, frameon=False)
@@ -1409,7 +1409,7 @@ def plot_midlist(
         return ax
 
     if isinstance(first, MIDBreakdown):
-        dfs = [obj.breakdown.set_index("term")[["mid"]].rename(columns={"mid": lbl}) for lbl, obj in zip(midlist.labels, midlist.items)]
+        dfs = [obj.breakdown.set_index("term")[["effect"]].rename(columns={"effect": lbl}) for lbl, obj in zip(midlist.labels, midlist.items)]
         merged = pd.concat(dfs, axis=1).fillna(0.0)
         ax = _get_ax(ax)
         if eff_style == "series":
@@ -1753,16 +1753,16 @@ def plotnine_breakdown(
     pos_col, neg_col = th.palette(2)
     if style == "barplot":
         brk_df["term"] = pd.Categorical(brk_df["term"], categories=brk_df["term"].iloc[::-1], ordered=True)
-        brk_df["sign"] = np.where(brk_df["mid"] >= 0, "positive", "negative")
+        brk_df["sign"] = np.where(brk_df["effect"] >= 0, "positive", "negative")
         if fill_override is not None:
             p_bp = (
-                p9.ggplot(brk_df, p9.aes(x="term", y="mid"))
+                p9.ggplot(brk_df, p9.aes(x="term", y="effect"))
                 + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
                 + _safe_geom(p9.geom_col, fill=fill_override, **kwargs)
             )
         else:
             p_bp = (
-                p9.ggplot(brk_df, p9.aes(x="term", y="mid", fill="sign"))
+                p9.ggplot(brk_df, p9.aes(x="term", y="effect", fill="sign"))
                 + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
                 + _safe_geom(p9.geom_col, **kwargs)
                 + p9.scale_fill_manual(values={"positive": pos_col, "negative": neg_col})
@@ -1775,14 +1775,14 @@ def plotnine_breakdown(
         )
         return _apply_legend_p9(p_bp, legend)
     intercept = breakdown.intercept
-    cs = np.cumsum(np.r_[intercept, brk_df["mid"].to_numpy()])
+    cs = np.cumsum(np.r_[intercept, brk_df["effect"].to_numpy()])
     df_wf = brk_df.iloc[::-1].reset_index(drop=True)
     df_wf["xmin"] = cs[:-1][::-1]
     df_wf["xmax"] = cs[1:][::-1]
     y_pos = np.arange(1, len(df_wf) + 1, dtype=float)
     df_wf["ymin"] = y_pos - 0.35
     df_wf["ymax"] = y_pos + 0.35
-    df_wf["sign"] = np.where(df_wf["mid"] >= 0, "positive", "negative")
+    df_wf["sign"] = np.where(df_wf["effect"] >= 0, "positive", "negative")
     p = (
         p9.ggplot(df_wf)
         + _safe_geom(p9.geom_vline, xintercept=intercept, linetype="dashed", color="#666666")
@@ -2080,8 +2080,8 @@ def plotnine_midlist(
         dfs = []
         wide_dfs = []
         for idx, (lbl, obj) in enumerate(zip(midlist.labels, midlist.items)):
-            sub = obj.breakdown[["term", "mid"]].copy()
-            wide_dfs.append(sub.rename(columns={"mid": lbl}).set_index("term"))
+            sub = obj.breakdown[["term", "effect"]].copy()
+            wide_dfs.append(sub.rename(columns={"effect": lbl}).set_index("term"))
             sub["model"] = lbl
             sub[".level"] = float(x_vals[idx])
             dfs.append(sub)
@@ -2091,7 +2091,7 @@ def plotnine_midlist(
             order_desc = merged.abs().max(axis=1).sort_values(ascending=False).index.tolist()
             df["term"] = pd.Categorical(df["term"], categories=order_desc, ordered=True)
             p = (
-                p9.ggplot(df, p9.aes(x=".level", y="mid", color="term"))
+                p9.ggplot(df, p9.aes(x=".level", y="effect", color="term"))
                 + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
                 + _safe_geom(p9.geom_line, size=1.1, **kwargs)
                 + ct.scale_color_theme(theme or "ukiyoe")
@@ -2104,7 +2104,7 @@ def plotnine_midlist(
         df["term"] = pd.Categorical(df["term"], categories=order, ordered=True)
         df["model"] = pd.Categorical(df["model"], categories=list(midlist.labels), ordered=True)
         p = (
-            p9.ggplot(df, p9.aes(x="term", y="mid", fill="model"))
+            p9.ggplot(df, p9.aes(x="term", y="effect", fill="model"))
             + _safe_geom(p9.geom_hline, yintercept=0.0, linetype="dashed", color="#808080")
             + _safe_geom(p9.geom_col, position="dodge", **kwargs)
             + p9.coord_flip()

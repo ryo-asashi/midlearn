@@ -1441,11 +1441,19 @@ class MIDBreakdown:
                 tags = t.split(":")
                 for tag in tags:
                     agg[tag] += float(val) / len(tags)
-            brk_df = pd.DataFrame({"term": list(agg.keys()), "mid": list(agg.values())})
+            brk_df = pd.DataFrame({
+                "term": list(agg.keys()),
+                "effect": list(agg.values()),
+                "order": [1] * len(agg),
+            })
         else:
-            brk_df = pd.DataFrame({"term": terms, "mid": contribs.astype(float)})
+            brk_df = pd.DataFrame({
+                "term": terms,
+                "effect": contribs.astype(float),
+                "order": [t.count(":") + 1 for t in terms],
+            })
 
-        brk_df = brk_df.reindex(brk_df["mid"].abs().sort_values(ascending=False).index).reset_index(drop=True)
+        brk_df = brk_df.reindex(brk_df["effect"].abs().sort_values(ascending=False).index).reset_index(drop=True)
 
         self.breakdown = brk_df
         self.data = one_row
