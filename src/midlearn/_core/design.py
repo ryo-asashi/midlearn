@@ -18,7 +18,7 @@ def _row_kronecker(A: np.ndarray, B: np.ndarray) -> np.ndarray:
 def _weighted_diff_penalty_1d(
     delt: np.ndarray,
     is_smooth: bool,
-    penalize_edges: bool = False,
+    penalize_edges: bool = True,
     nil: float = 1e-7,
 ) -> np.ndarray:
     """Build midr-compatible density-weighted 1D smoothing penalty P = R^T R."""
@@ -52,7 +52,7 @@ def _weighted_diff_penalty_2d(
     m2: int,
     s1: bool,
     s2: bool,
-    penalize_edges: bool = False,
+    penalize_edges: bool = True,
     nil: float = 1e-7,
 ) -> np.ndarray:
     """Build midr-compatible density-weighted 2D smoothing penalty P = R^T R."""
@@ -124,7 +124,7 @@ def build_design_blocks(
     main_encoders: dict[str, Encoder],
     inter_encoders: dict[str, Encoder],
     centering: Literal["orthogonal", "nodal"] = "orthogonal",
-    penalize_edges: bool = False,
+    penalize_edges: bool = True,
     nil: float = 1e-7,
 ) -> list[DesignBlock]:
     w = np.asarray(weights, dtype=float)
