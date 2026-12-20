@@ -127,8 +127,12 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         Level lumping strategy for high-cardinality categorical features.
     mode : int, default=1
         Constraint handling mode: ``1`` for penalty method, ``2`` for nullspace reduction.
-    method : {'qr', 'cholesky', 'svd'}, default='qr'
-        Linear solver method.
+    method : {'auto', 'qr', 'cholesky', 'svd'}, default='auto'
+        Linear solver method. ``'auto'`` chooses ``'cholesky'`` when
+        ``penalty > 0`` and ``'svd'`` otherwise, with no silent fallback.
+        When Cholesky fails (non-positive-definite normal equations), a
+        ``ValueError`` is raised prompting you to retry with ``method='svd'``
+        or ``method='qr'``.
     encoders : dict or None, default=None
         Optional mapping from feature names to :class:`NumericEncoder` /
         :class:`FactorEncoder` instances or 1D sequences of knots/breaks
@@ -142,6 +146,13 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         so post-hoc methods (e.g., ``importance()``, ``conditional()``) can be
         called with ``data=None``. Set to ``False`` for minimal memory footprint
         and strict scikit-learn serialization behavior.
+    fit_intercept : bool, default=False
+        Follows R ``midr``'s ``fit.intercept`` convention (differs from
+        ``sklearn.linear_model``). When ``False`` (default), the intercept is
+        fixed to the weighted mean of the target (on the link scale) and the
+        least-squares problem is solved on the centered residual without an
+        intercept column. When ``True``, the intercept column is included in
+        the design matrix and estimated jointly.
     verbose : int, default=0
         Verbosity level (scikit-learn style: ``0`` silent, ``>=1`` progress messages).
     """
@@ -159,7 +170,8 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         centering: Literal["orthogonal", "nodal"] = "orthogonal",
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["qr", "cholesky", "svd"] = "qr",
+        method: Literal["auto", "qr", "cholesky", "svd"] = "auto",
+        fit_intercept: bool = False,
         encoders: dict[str, Any] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,
@@ -177,6 +189,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         self.lump = lump
         self.mode = mode
         self.method = method
+        self.fit_intercept = fit_intercept
         self.encoders = encoders
         self.feature_names = feature_names
         self.store_train_data = store_train_data
@@ -315,10 +328,12 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
             penalty=self.penalty,
             mode=self.mode,
             method=self.method,
+            fit_intercept=self.fit_intercept,
         )
 
         self.intercept_ = sol.intercept
         self.coefs_ = sol.coefs
+        self.method_used_ = sol.method_used
         self.weights_ = w_arr if self.store_train_data else None
         self._train_X_ = X_df if self.store_train_data else None
 
@@ -1030,7 +1045,8 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         centering: Literal["orthogonal", "nodal"] | None = None,
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["qr", "cholesky", "svd"] = "qr",
+        method: Literal["auto", "qr", "cholesky", "svd"] = "auto",
+        fit_intercept: bool = False,
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,
@@ -1057,6 +1073,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
             lump=lump,
             mode=mode,
             method=method,
+            fit_intercept=fit_intercept,
             encoders=encoders,
             feature_names=feature_names,
             store_train_data=store_train_data,
@@ -1174,7 +1191,8 @@ class SurvMIDExplainer(MIDExplainer):
         centering: Literal["orthogonal", "nodal"] | None = None,
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["qr", "cholesky", "svd"] = "qr",
+        method: Literal["auto", "qr", "cholesky", "svd"] = "auto",
+        fit_intercept: bool = False,
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,
@@ -1198,6 +1216,7 @@ class SurvMIDExplainer(MIDExplainer):
             lump=lump,
             mode=mode,
             method=method,
+            fit_intercept=fit_intercept,
             encoders=encoders,
             feature_names=feature_names,
             store_train_data=store_train_data,
