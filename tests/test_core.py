@@ -270,7 +270,7 @@ class TestMidlearnNative(unittest.TestCase):
 
         m1 = MIDRegressor(params_main=40, interactions=False, mode=1).fit(df_io, y, sample_weight=w)
         m2 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=1).fit(df_io, y, sample_weight=w)
-        m3 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=2).fit(df_io, y, sample_weight=w)
+        m3 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=2, method="svd").fit(df_io, y, sample_weight=w)
         self.assertAlmostEqual(m1.ratio_, 1.0 / 6.0, places=3)
         self.assertLess(m2.ratio_, 1e-6)
         self.assertLess(m3.ratio_, 1e-8)
@@ -388,7 +388,7 @@ class TestMidlearnNative(unittest.TestCase):
             "x1": np.linspace(-0.5, 2.5, 100),
             "x2": np.linspace(-1.0, 2.0, 100),
         })
-        exp_asym = MIDExplainer(fn_asym, params_main=6, params_inter=6, interactions=True).fit(df_asym)
+        exp_asym = MIDExplainer(fn_asym, params_main=6, params_inter=6, interactions=True, method="svd").fit(df_asym)
         ax_div = exp_asym.plot("x1:x2", main_effects=True, theme="azurerose")
         norm_div = ax_div.collections[0].norm
         self.assertIsInstance(norm_div, TwoSlopeNorm)

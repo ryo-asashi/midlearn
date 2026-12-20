@@ -127,12 +127,12 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         Level lumping strategy for high-cardinality categorical features.
     mode : int, default=1
         Constraint handling mode: ``1`` for penalty method, ``2`` for nullspace reduction.
-    method : {'auto', 'qr', 'cholesky', 'svd'}, default='auto'
-        Linear solver method. ``'auto'`` chooses ``'cholesky'`` when
-        ``penalty > 0`` and ``'svd'`` otherwise, with no silent fallback.
-        When Cholesky fails (non-positive-definite normal equations), a
-        ``ValueError`` is raised prompting you to retry with ``method='svd'``
-        or ``method='qr'``.
+    method : {'cholesky', 'svd', 'qr'}, default='cholesky'
+        Linear solver method. ``'cholesky'`` (default) solves the normal
+        equations via block-wise accumulation for speed and raises a
+        ``ValueError`` without falling back if the matrix is not positive
+        definite; in that case retry with ``method='svd'`` (minimum-norm
+        solution) or ``method='qr'`` (column-pivoted QR).
     encoders : dict or None, default=None
         Optional mapping from feature names to :class:`NumericEncoder` /
         :class:`FactorEncoder` instances or 1D sequences of knots/breaks
@@ -170,7 +170,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         centering: Literal["orthogonal", "nodal"] = "orthogonal",
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["auto", "qr", "cholesky", "svd"] = "auto",
+        method: Literal["cholesky", "svd", "qr"] = "cholesky",
         fit_intercept: bool = False,
         encoders: dict[str, Any] | None = None,
         feature_names: list[str] | None = None,
@@ -1045,7 +1045,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         centering: Literal["orthogonal", "nodal"] | None = None,
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["auto", "qr", "cholesky", "svd"] = "auto",
+        method: Literal["cholesky", "svd", "qr"] = "cholesky",
         fit_intercept: bool = False,
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
@@ -1191,7 +1191,7 @@ class SurvMIDExplainer(MIDExplainer):
         centering: Literal["orthogonal", "nodal"] | None = None,
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["auto", "qr", "cholesky", "svd"] = "auto",
+        method: Literal["cholesky", "svd", "qr"] = "cholesky",
         fit_intercept: bool = False,
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,

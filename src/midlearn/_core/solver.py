@@ -8,7 +8,7 @@ from scipy import linalg
 
 from .design import DesignBlock
 
-SolverMethod = Literal["auto", "qr", "cholesky", "svd"]
+SolverMethod = Literal["cholesky", "svd", "qr"]
 
 
 @dataclass
@@ -40,8 +40,8 @@ def _solve_normal_or_ls(
     prune_unobserved: bool = True,
     has_intercept_col: bool = True,
 ) -> tuple[np.ndarray, str]:
-    if method not in ("qr", "cholesky", "svd"):
-        raise ValueError(f"Unsupported method={method!r}. Use 'auto', 'qr', 'cholesky', or 'svd'.")
+    if method not in ("cholesky", "svd", "qr"):
+        raise ValueError(f"Unsupported method={method!r}. Use 'cholesky', 'svd', or 'qr'.")
 
     n, d = y_2d.shape
     p = X.shape[1]
@@ -294,7 +294,7 @@ def solve_system(
     weights: np.ndarray,
     penalty: float = 0.0,
     mode: int = 1,
-    method: SolverMethod = "auto",
+    method: SolverMethod = "cholesky",
     centering_penalty: float = 1e6,
     nil: float = 1e-7,
     fit_intercept: bool = False,
@@ -305,12 +305,9 @@ def solve_system(
     if y_2d.ndim != 2:
         raise ValueError(f"Expected 1D or 2D y, got shape {y_arr.shape}.")
 
-    if method == "auto":
-        resolved_method: SolverMethod = "cholesky" if penalty > 0.0 else "svd"
-    elif method in ("qr", "cholesky", "svd"):
-        resolved_method = method
-    else:
-        raise ValueError(f"Unsupported method={method!r}. Use 'auto', 'qr', 'cholesky', or 'svd'.")
+    if method not in ("cholesky", "svd", "qr"):
+        raise ValueError(f"Unsupported method={method!r}. Use 'cholesky', 'svd', or 'qr'.")
+    resolved_method: SolverMethod = method
 
     n = y_2d.shape[0]
     w_arr = np.asarray(weights, dtype=float)
