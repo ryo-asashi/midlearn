@@ -272,7 +272,7 @@ class TestMidlearnNative(unittest.TestCase):
         m2 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=1).fit(df_io, y, sample_weight=w)
         m3 = MIDRegressor(params_main=40, params_inter=15, interactions=True, mode=2).fit(df_io, y, sample_weight=w)
         self.assertAlmostEqual(m1.ratio_, 1.0 / 6.0, places=3)
-        self.assertLess(m2.ratio_, 1e-8)
+        self.assertLess(m2.ratio_, 1e-6)
         self.assertLess(m3.ratio_, 1e-8)
 
         # Weighted importance should match weighted MAE

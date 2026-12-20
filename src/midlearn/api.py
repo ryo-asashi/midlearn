@@ -127,7 +127,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         Level lumping strategy for high-cardinality categorical features.
     mode : int, default=1
         Constraint handling mode: ``1`` for penalty method, ``2`` for nullspace reduction.
-    method : {'auto', 'cholesky', 'qr', 'svd'}, default='auto'
+    method : {'qr', 'cholesky', 'svd'}, default='qr'
         Linear solver method.
     encoders : dict or None, default=None
         Optional mapping from feature names to :class:`NumericEncoder` /
@@ -159,7 +159,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         centering: Literal["orthogonal", "nodal"] = "orthogonal",
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        method: Literal["qr", "cholesky", "svd"] = "qr",
         encoders: dict[str, Any] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,
@@ -1030,7 +1030,7 @@ class MIDExplainer(MIDRegressor, MetaEstimatorMixin):
         centering: Literal["orthogonal", "nodal"] | None = None,
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        method: Literal["qr", "cholesky", "svd"] = "qr",
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,
@@ -1174,7 +1174,7 @@ class SurvMIDExplainer(MIDExplainer):
         centering: Literal["orthogonal", "nodal"] | None = None,
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
-        method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+        method: Literal["qr", "cholesky", "svd"] = "qr",
         encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,

@@ -8,11 +8,14 @@ from scipy import linalg
 
 from .design import DesignBlock
 
+SolverMethod = Literal["qr", "cholesky", "svd"]
+
 
 @dataclass
 class SolverResult:
     intercept: float | np.ndarray
     coefs: dict[str, np.ndarray]
+    method_used: str = ""
 
 
 def _null_space_basis(C: np.ndarray, tol: float = 1e-10) -> np.ndarray:
@@ -28,54 +31,88 @@ def _solve_normal_or_ls(
     X: np.ndarray,
     y_2d: np.ndarray,
     weights: np.ndarray,
-    P: np.ndarray,
+    R: np.ndarray | None,
     C: np.ndarray | None,
     penalty: float,
     centering_penalty: float,
-    method: Literal["auto", "cholesky", "qr", "svd"],
-) -> np.ndarray:
+    method: SolverMethod,
+    nil: float = 1e-7,
+    prune_unobserved: bool = True,
+) -> tuple[np.ndarray, str]:
+    if method not in ("qr", "cholesky", "svd"):
+        raise ValueError(f"Unsupported method={method!r}. Use 'qr', 'cholesky', or 'svd'.")
+
     n, d = y_2d.shape
+    p = X.shape[1]
     w = np.asarray(weights, dtype=float)
     w_mean = float(np.mean(w))
     w_norm = w / w_mean if w_mean > 0 else w
 
-    if method in ("auto", "cholesky"):
-        Xw = X * w_norm[:, None]
-        A = X.T @ Xw
-        if penalty > 0 and P.size > 0:
-            A = A + penalty * P
-        if C is not None and C.size > 0:
-            A = A + (centering_penalty * n) * (C.T @ C)
+    if prune_unobserved:
+        col_w = X.T @ w_norm
+        active = col_w > nil
+        active[0] = True  # always keep intercept column
+    else:
+        active = np.ones(p, dtype=bool)
+    all_active = bool(np.all(active))
+
+    if all_active:
+        X_a, R_a, C_a = X, R, C
+    else:
+        idx_a = np.flatnonzero(active)
+        X_a = X[:, idx_a]
+        R_a = R[:, idx_a] if (R is not None and R.size > 0) else R
+        C_a = C[:, idx_a] if (C is not None and C.size > 0) else C
+
+    def _expand(coef_a: np.ndarray) -> np.ndarray:
+        if all_active:
+            return coef_a
+        full = np.zeros((p, d), dtype=float)
+        full[idx_a, :] = coef_a
+        return full
+
+    if method == "cholesky":
+        Xw = X_a * w_norm[:, None]
+        A = X_a.T @ Xw
+        if penalty > 0 and R_a is not None and R_a.size > 0:
+            A = A + penalty * (R_a.T @ R_a)
+        if C_a is not None and C_a.size > 0:
+            A = A + (centering_penalty * n) * (C_a.T @ C_a)
         rhs = Xw.T @ y_2d
         try:
             c_fac, lower = linalg.cho_factor(A, check_finite=False)
-            return linalg.cho_solve((c_fac, lower), rhs, check_finite=False)
-        except linalg.LinAlgError:
-            if method == "cholesky":
-                pass
+            coef_a = linalg.cho_solve((c_fac, lower), rhs, check_finite=False)
+            return _expand(coef_a), "cholesky"
+        except linalg.LinAlgError as exc:
+            raise ValueError(
+                "Cholesky factorization failed because the normal-equations matrix "
+                "is not positive definite (e.g., collinearity or unobserved cells). "
+                "Use method='qr' (default), method='svd', or set penalty > 0."
+            ) from exc
 
-    # QR or SVD via stacked least squares
+    # Stacked least squares for 'qr' (gelsy) and 'svd' (gelsd) — no eigh needed.
     sqrt_w = np.sqrt(w_norm)
-    X_stack = [X * sqrt_w[:, None]]
+    X_stack = [X_a * sqrt_w[:, None]]
     y_stack = [y_2d * sqrt_w[:, None]]
 
-    if penalty > 0 and P.size > 0:
-        eigvals, eigvecs = linalg.eigh(P)
-        pos = eigvals > 1e-12
-        if np.any(pos):
-            R_P = (eigvecs[:, pos] * np.sqrt(penalty * eigvals[pos])).T
-            X_stack.append(R_P)
-            y_stack.append(np.zeros((R_P.shape[0], d), dtype=float))
+    if penalty > 0 and R_a is not None and R_a.size > 0:
+        X_stack.append(np.sqrt(penalty) * R_a)
+        y_stack.append(np.zeros((R_a.shape[0], d), dtype=float))
 
-    if C is not None and C.size > 0:
-        X_stack.append(np.sqrt(centering_penalty * n) * C)
-        y_stack.append(np.zeros((C.shape[0], d), dtype=float))
+    if C_a is not None and C_a.size > 0:
+        X_stack.append(np.sqrt(centering_penalty * n) * C_a)
+        y_stack.append(np.zeros((C_a.shape[0], d), dtype=float))
 
     X_aug = np.vstack(X_stack)
     y_aug = np.vstack(y_stack)
-    driver = "gelsy" if method == "qr" else "gelsd"
-    coef, _, _, _ = linalg.lstsq(X_aug, y_aug, lapack_driver=driver, check_finite=False)
-    return coef
+    if method == "svd":
+        driver = "gelsd"
+        cond = None
+    else:
+        driver = "gelsy"
+        cond = 1e-14
+    coef_a, _, _, _ = linalg.lstsq(X_aug, y_aug, cond=cond, lapack_driver=driver, check_finite=False)
+    return _expand(coef_a), method
 
 
 def _graph_laplacian_1d(m: int) -> np.ndarray:
@@ -127,7 +164,6 @@ def _laplacian_smooth_unobserved(
         else:
             continue
 
-        # Solve connected components containing at least one observed node
         p = L.shape[0]
         visited = np.zeros(p, dtype=bool)
         for start in range(p):
@@ -165,7 +201,7 @@ def solve_system(
     weights: np.ndarray,
     penalty: float = 0.0,
     mode: int = 1,
-    method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
+    method: SolverMethod = "qr",
     centering_penalty: float = 1e6,
     nil: float = 1e-7,
 ) -> SolverResult:
@@ -179,32 +215,37 @@ def solve_system(
     ones = np.ones((n, 1), dtype=float)
 
     if mode == 1:
-        X_parts = [ones] + [b.X for b in blocks]
-        X_full = np.hstack(X_parts)
+        X_full = np.hstack([ones] + [b.X for b in blocks])
         p_total = X_full.shape[1]
 
-        P_full = np.zeros((p_total, p_total), dtype=float)
+        R_rows = []
         C_rows = []
         offset = 1
         for b in blocks:
             m = b.X.shape[1]
-            P_full[offset : offset + m, offset : offset + m] = b.P
+            if b.R.size > 0:
+                R_block = np.zeros((b.R.shape[0], p_total), dtype=float)
+                R_block[:, offset : offset + m] = b.R
+                R_rows.append(R_block)
             if b.C.size > 0:
                 C_block = np.zeros((b.C.shape[0], p_total), dtype=float)
                 C_block[:, offset : offset + m] = b.C
                 C_rows.append(C_block)
             offset += m
 
+        R_full = np.vstack(R_rows) if R_rows else None
         C_full = np.vstack(C_rows) if C_rows else None
-        beta = _solve_normal_or_ls(
+        beta, used = _solve_normal_or_ls(
             X=X_full,
             y_2d=y_2d,
             weights=weights,
-            P=P_full,
+            R=R_full,
             C=C_full,
             penalty=penalty,
             centering_penalty=centering_penalty,
             method=method,
+            nil=nil,
+            prune_unobserved=True,
         )
         beta = np.where(np.abs(beta) < nil, 0.0, beta)
         intercept: float | np.ndarray = float(beta[0, 0]) if is_1d else beta[0, :].copy()
@@ -215,40 +256,43 @@ def solve_system(
             coefs[b.term] = beta[offset : offset + m, 0].copy() if is_1d else beta[offset : offset + m, :].copy()
             offset += m
         _laplacian_smooth_unobserved(blocks, coefs, weights)
-        return SolverResult(intercept=intercept, coefs=coefs)
+        return SolverResult(intercept=intercept, coefs=coefs, method_used=used)
 
     elif mode == 2:
         Z_list: list[np.ndarray] = []
         X_red_parts = [ones]
-        P_red_blocks: list[np.ndarray] = []
+        R_red_blocks: list[tuple[int, np.ndarray]] = []
+        offset = 1
         for b in blocks:
             Z = _null_space_basis(b.C)
             Z_list.append(Z)
-            if Z.shape[1] > 0:
+            r = Z.shape[1]
+            if r > 0:
                 X_red_parts.append(b.X @ Z)
-                P_red_blocks.append(Z.T @ b.P @ Z)
-            else:
-                P_red_blocks.append(np.zeros((0, 0), dtype=float))
+                if b.R.size > 0:
+                    R_red_blocks.append((offset, b.R @ Z))
+                offset += r
 
         X_red = np.hstack(X_red_parts)
         p_red = X_red.shape[1]
-        P_red = np.zeros((p_red, p_red), dtype=float)
-        offset = 1
-        for P_b in P_red_blocks:
-            r = P_b.shape[0]
-            if r > 0:
-                P_red[offset : offset + r, offset : offset + r] = P_b
-                offset += r
+        R_rows = []
+        for off, R_b in R_red_blocks:
+            R_pad = np.zeros((R_b.shape[0], p_red), dtype=float)
+            R_pad[:, off : off + R_b.shape[1]] = R_b
+            R_rows.append(R_pad)
+        R_red = np.vstack(R_rows) if R_rows else None
 
-        theta = _solve_normal_or_ls(
+        theta, used = _solve_normal_or_ls(
             X=X_red,
             y_2d=y_2d,
             weights=weights,
-            P=P_red,
+            R=R_red,
             C=None,
             penalty=penalty,
             centering_penalty=0.0,
             method=method,
+            nil=nil,
+            prune_unobserved=False,
         )
         theta = np.where(np.abs(theta) < nil, 0.0, theta)
         intercept = float(theta[0, 0]) if is_1d else theta[0, :].copy()
@@ -264,7 +308,7 @@ def solve_system(
             else:
                 coefs[b.term] = np.zeros(b.X.shape[1], dtype=float) if is_1d else np.zeros((b.X.shape[1], y_2d.shape[1]), dtype=float)
         _laplacian_smooth_unobserved(blocks, coefs, weights)
-        return SolverResult(intercept=intercept, coefs=coefs)
+        return SolverResult(intercept=intercept, coefs=coefs, method_used=used)
 
     else:
         raise ValueError(f"Unsupported mode '{mode}'. Use 1 (penalty) or 2 (nullspace reduction).")
