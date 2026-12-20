@@ -740,7 +740,7 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertIsNotNone(ax_p)
         plt.close("all")
 
-    def test_v022_unseen_categories_and_nan_inf_filtering(self):
+    def test_unseen_categories_and_nan_inf_filtering(self):
         import warnings
 
         # 1. Unseen category and NaN in FactorEncoder transform & predict
@@ -776,7 +776,7 @@ class TestMidlearnNative(unittest.TestCase):
         with self.assertRaises(ValueError):
             MIDRegressor(params_main=6).fit(self.X.iloc[:2], np.array([np.nan, np.inf]))
 
-    def test_v022_conditional_theme_two_colors(self):
+    def test_conditional_theme_two_colors(self):
         from midlearn import colortheme
 
         reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)
@@ -801,7 +801,7 @@ class TestMidlearnNative(unittest.TestCase):
         self.assertEqual(ax_ov.lines[-1].get_color(), expected[1])
         plt.close("all")
 
-    def test_v022_bar_plot_color_override(self):
+    def test_bar_plot_color_override(self):
         import matplotlib.colors as mcolors
 
         reg = MIDRegressor(params_main=6, interactions=False).fit(self.X, self.y)

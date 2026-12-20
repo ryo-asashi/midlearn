@@ -331,3 +331,58 @@ def make_encoder(
         ordered=ordered,
         frame=frame,
     )
+
+
+def resolve_encoder_spec(
+    spec,
+    x: pd.Series,
+    name: str,
+    basis: Literal["linear", "constant"] = "linear",
+) -> NumericEncoder | FactorEncoder:
+    """Resolve an encoder object or 1D sequence of knots/breaks/levels into an encoder."""
+    if isinstance(spec, (NumericEncoder, FactorEncoder)):
+        return spec
+
+    if _is_numeric_series(x):
+        arr = np.asarray(spec, dtype=float).ravel()
+        valid = arr[np.isfinite(arr)]
+        if len(valid) == 0:
+            raise ValueError(f"Encoder specification for feature '{name}' contains no finite values.")
+        uniq = np.unique(valid)
+        if basis == "linear":
+            knots = uniq.astype(float)
+            breaks = knots
+            frame = pd.DataFrame({
+                name: knots,
+                f"{name}_levels": np.arange(1, len(knots) + 1),
+            })
+            return NumericEncoder(name=name, basis="linear", knots=knots, breaks=breaks, frame=frame)
+        # constant (step) basis: spec supplies bin edge breakpoints
+        if len(uniq) < 2:
+            breaks = np.array([float(uniq[0]) - 0.5, float(uniq[0]) + 0.5], dtype=float)
+        else:
+            breaks = uniq.astype(float)
+        knots = 0.5 * (breaks[:-1] + breaks[1:])
+        frame = pd.DataFrame({
+            name: pd.IntervalIndex.from_breaks(breaks, closed="right"),
+            f"{name}_levels": np.arange(1, len(knots) + 1),
+        })
+        return NumericEncoder(name=name, basis="constant", knots=knots, breaks=breaks, frame=frame)
+
+    # Categorical / string / boolean
+    lvs = list(dict.fromkeys(str(v) for v in spec))
+    if len(lvs) == 0:
+        raise ValueError(f"Encoder specification for categorical feature '{name}' is empty.")
+    mapping = {lv: lv for lv in lvs}
+    frame = pd.DataFrame({
+        name: pd.Categorical(lvs, categories=lvs, ordered=False),
+        f"{name}_levels": np.arange(1, len(lvs) + 1),
+    })
+    return FactorEncoder(
+        name=name,
+        olvs=list(lvs),
+        lvs=lvs,
+        mapping=mapping,
+        ordered=False,
+        frame=frame,
+    )

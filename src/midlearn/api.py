@@ -71,6 +71,7 @@ from ._core import (
     LinkFunction,
     get_link,
     make_encoder,
+    resolve_encoder_spec,
     resolve_terms,
     build_term_matrix,
     build_design_blocks,
@@ -129,8 +130,11 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
     method : {'auto', 'cholesky', 'qr', 'svd'}, default='auto'
         Linear solver method.
     encoders : dict or None, default=None
-        Optional pre-built encoders mapping feature names to
-        :class:`NumericEncoder` or :class:`FactorEncoder` instances.
+        Optional mapping from feature names to :class:`NumericEncoder` /
+        :class:`FactorEncoder` instances or 1D sequences of knots/breaks
+        (numeric) or levels (categorical). Top-level entries apply to both
+        main effects and interactions; nested dicts under ``'main_effects'``
+        or ``'interactions'`` override encoders for those roles respectively.
     feature_names : list of str or None, default=None
         Feature names to assign when ``X`` is a NumPy array without column names.
     store_train_data : bool, default=True
@@ -156,7 +160,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         lump: Literal["none", "rank", "order", "auto"] = "none",
         mode: int = 1,
         method: Literal["auto", "cholesky", "qr", "svd"] = "auto",
-        encoders: dict[str, NumericEncoder | FactorEncoder] | None = None,
+        encoders: dict[str, Any] | None = None,
         feature_names: list[str] | None = None,
         store_train_data: bool = True,
         verbose: int = 0,
@@ -250,15 +254,24 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         b_main, b_inter = self._parse_basis()
         used_main = {t for t in self.terms_ if ":" not in t}
         used_inter = {tag for t in self.terms_ if ":" in t for tag in t.split(":")}
-        custom_enc = self.encoders or {}
+        raw_enc = self.encoders or {}
+        nested_main = raw_enc["main_effects"] if isinstance(raw_enc.get("main_effects"), dict) else {}
+        nested_inter = raw_enc["interactions"] if isinstance(raw_enc.get("interactions"), dict) else {}
+        shared_enc = {
+            k: v
+            for k, v in raw_enc.items()
+            if not (k in ("main_effects", "interactions") and isinstance(v, dict))
+        }
 
         self.main_encoders_: dict[str, NumericEncoder | FactorEncoder] = {}
         self.inter_encoders_: dict[str, NumericEncoder | FactorEncoder] = {}
 
         for col in self.feature_names_in_:
             if col in used_main or col in used_inter:
-                if col in custom_enc:
-                    self.main_encoders_[col] = custom_enc[col]
+                if col in nested_main:
+                    self.main_encoders_[col] = resolve_encoder_spec(nested_main[col], X_df[col], name=col, basis=b_main)
+                elif col in shared_enc:
+                    self.main_encoders_[col] = resolve_encoder_spec(shared_enc[col], X_df[col], name=col, basis=b_main)
                 else:
                     self.main_encoders_[col] = make_encoder(
                         X_df[col],
@@ -270,10 +283,10 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
                         weights=w_arr,
                     )
             if col in used_inter:
-                if col in custom_enc and col not in used_main:
-                    self.inter_encoders_[col] = custom_enc[col]
-                elif f"{col}:inter" in custom_enc:
-                    self.inter_encoders_[col] = custom_enc[f"{col}:inter"]
+                if col in nested_inter:
+                    self.inter_encoders_[col] = resolve_encoder_spec(nested_inter[col], X_df[col], name=col, basis=b_inter)
+                elif col in shared_enc:
+                    self.inter_encoders_[col] = resolve_encoder_spec(shared_enc[col], X_df[col], name=col, basis=b_inter)
                 else:
                     self.inter_encoders_[col] = make_encoder(
                         X_df[col],
