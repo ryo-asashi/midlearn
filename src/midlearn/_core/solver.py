@@ -92,7 +92,7 @@ def _solve_normal_or_ls(
                 "Cholesky factorization failed because the normal-equations matrix "
                 "is not positive definite (e.g., collinearity, unsmoothed categorical terms, "
                 "or conditioning limits with large n and centering_penalty). "
-                "Please retry with method='svd' or method='qr'."
+                "Please retry with penalty > 0 (to keep fast Cholesky), or switch to method='svd' or method='qr'."
             ) from exc
 
     # Stacked least squares for 'qr' (gelsy) and 'svd' (gelsd) — no eigh needed.
@@ -198,7 +198,7 @@ def _solve_cholesky_blockwise(
             "Cholesky factorization failed because the normal-equations matrix "
             "is not positive definite (e.g., collinearity, unsmoothed categorical terms, "
             "or conditioning limits with large n and centering_penalty). "
-            "Please retry with method='svd' or method='qr'."
+            "Please retry with penalty > 0 (to keep fast Cholesky), or switch to method='svd' or method='qr'."
         ) from exc
 
     if all_active:
