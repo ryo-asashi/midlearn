@@ -374,7 +374,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
 
         if self.verbose >= 1:
             r_msg = f"{ratio_work:.4f}" if isinstance(self.ratio_, float) else f"working={ratio_work:.4f}"
-            print(f"[{self.__class__.__name__}] Done (uninterpreted_ratio={r_msg}).")
+            print(f"[{self.__class__.__name__}] Done (uninterpreted_variation_ratio={r_msg}).")
 
         self.is_fitted_ = True
         return self
@@ -612,7 +612,7 @@ class MIDRegressor(BaseEstimator, RegressorMixin):
         n_inter = len(self.terms(main_effects=False, interactions=True))
         lines = [
             f"MIDRegressor(link='{self.link_.name}', terms={len(self.terms_)} [main={n_main}, inter={n_inter}])",
-            f"  Uninterpreted ratio: {ratio_str}",
+            f"  Uninterpreted variation ratio: {ratio_str}",
         ]
         if self.n_outputs_ == 1:
             lines.append(f"  Intercept: {self.intercept_:.4g}")
@@ -972,7 +972,7 @@ class _MIDTargetView(BaseEstimator):
         ratio_str = f"{r:.4f}" if isinstance(r, float) else f"working={r['working']:.4f}, response={r['response']:.4f}"
         lines = [
             f"_MIDTargetView(target={self.target}, link='{self.link_.name}', terms={len(self.terms_)} [main={n_main}, inter={n_inter}])",
-            f"  Uninterpreted ratio: {ratio_str}",
+            f"  Uninterpreted variation ratio: {ratio_str}",
             f"  Intercept: {self.intercept_:.4g}",
         ]
         imp = self.importance().importance.head(max_terms)

@@ -715,7 +715,7 @@ class TestMidlearnNative(unittest.TestCase):
         reg_lean = MIDRegressor(params_main=6, interactions=False, store_train_data=False).fit(self.X, self.y)
         self.assertIsNone(reg_lean._train_X_)
         self.assertIsNone(reg_lean.weights_)
-        self.assertIn("Uninterpreted ratio:", reg_lean.summary())
+        self.assertIn("Uninterpreted variation ratio:", reg_lean.summary())
         with self.assertRaises(ValueError):
             reg_lean.importance()
         with self.assertRaises(ValueError):
