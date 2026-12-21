@@ -223,20 +223,21 @@ def _laplacian_smooth_unobserved(
     blocks: list[DesignBlock],
     coefs: dict[str, np.ndarray],
     weights: np.ndarray,
-    tol: float = 1e-12,
+    nil: float = 1e-7,
 ) -> None:
     """Interpolate unobserved knots/cells via discrete graph Laplacian (Dirichlet BVP)."""
     w = np.asarray(weights, dtype=float)
-    w_sum = float(np.sum(w))
-    if w_sum <= 0:
+    w_mean = float(np.mean(w))
+    if w_mean <= 0:
         return
+    w_norm = w / w_mean
 
     for b in blocks:
         beta = coefs[b.term]
         was_1d = beta.ndim == 1
         beta_2d = beta[:, None] if was_1d else beta
-        col_w = b.X.T @ w
-        obs = col_w > (tol * w_sum)
+        col_w = b.X.T @ w_norm
+        obs = col_w > nil
         if np.all(obs) or not np.any(obs):
             continue
 
@@ -401,7 +402,7 @@ def solve_system(
             m = b.X.shape[1]
             coefs[b.term] = beta[offset : offset + m, 0].copy() if is_1d else beta[offset : offset + m, :].copy()
             offset += m
-        _laplacian_smooth_unobserved(blocks, coefs, w_arr)
+        _laplacian_smooth_unobserved(blocks, coefs, w_arr, nil=nil)
         return SolverResult(intercept=intercept, coefs=coefs, method_used=used)
 
     elif mode == 2:
@@ -477,7 +478,7 @@ def solve_system(
                 offset += r
             else:
                 coefs[b.term] = np.zeros(b.X.shape[1], dtype=float) if is_1d else np.zeros((b.X.shape[1], y_2d.shape[1]), dtype=float)
-        _laplacian_smooth_unobserved(blocks, coefs, weights)
+        _laplacian_smooth_unobserved(blocks, coefs, weights, nil=nil)
         return SolverResult(intercept=intercept, coefs=coefs, method_used=used)
 
     else:
