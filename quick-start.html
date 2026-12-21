@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Quick Start &#8212; midlearn 0.2.4 documentation</title>
+    <title>Quick Start &#8212; midlearn 0.2.5 documentation</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=5d74c6ef"></script>
+    <script src="_static/documentation_options.js?v=f434b289"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'quick-start';</script>
@@ -52,7 +52,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.4" />
+  <meta name="docsearch:version" content="0.2.5" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -457,7 +457,12 @@
   <section id="quick-start">
 <h1>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading">#</a></h1>
 <p><a class="reference external" href="https://colab.research.google.com/github/ryo-asashi/midlearn/blob/main/docs/source/quick-start.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg" /></a></p>
-<p>This guide demonstrates how to interpret a <strong>scikit-learn</strong> model with strong 2-way interactions using <strong>midlearn</strong>.</p>
+<p>This guide demonstrates how to fit and interpret a <strong>midlearn</strong> model in pure Python—without any R or <code class="docutils literal notranslate"><span class="pre">rpy2</span></code> setup.</p>
+<p>Using the <strong>California Housing</strong> dataset, we wrap a fitted <code class="docutils literal notranslate"><span class="pre">HistGradientBoostingRegressor</span></code> with <code class="docutils literal notranslate"><span class="pre">MIDExplainer</span></code>. Because <code class="docutils literal notranslate"><span class="pre">Latitude</span></code> and <code class="docutils literal notranslate"><span class="pre">Longitude</span></code> are strongly correlated along California’s coastline, this example highlights both:</p>
+<ul class="simple">
+<li><p>how custom encoders give the spatial interaction <code class="docutils literal notranslate"><span class="pre">Latitude:Longitude</span></code> higher resolution, and</p></li>
+<li><p>how comparing <code class="docutils literal notranslate"><span class="pre">importance()</span></code> against <code class="docutils literal notranslate"><span class="pre">sensitivity()</span></code> (HOFD) reveals cancellation between correlated main effects and their interaction.</p></li>
+</ul>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
@@ -467,117 +472,112 @@
 </div>
 </div>
 </div>
+<section id="load-data-and-fit-a-black-box-model">
+<h2>1. Load Data and Fit a Black-Box Model<a class="headerlink" href="#load-data-and-fit-a-black-box-model" title="Link to this heading">#</a></h2>
+<p>We load the California Housing dataset from <code class="docutils literal notranslate"><span class="pre">scikit-learn</span></code>, split it into training and test sets, and fit a <code class="docutils literal notranslate"><span class="pre">HistGradientBoostingRegressor</span></code> as our black-box model.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">midlearn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_california_housing</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">HistGradientBoostingRegressor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">r2_score</span><span class="p">,</span> <span class="n">root_mean_squared_error</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">train_test_split</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">midlearn</span>
 
-<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">2000</span>
-<span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-    <span class="s2">"x1"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">),</span>
-    <span class="s2">"x2"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">),</span>
-    <span class="s2">"x3"</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">),</span>
-    <span class="s2">"segment"</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">([</span><span class="s2">"A"</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">,</span> <span class="s2">"C"</span><span class="p">],</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">])),</span>
-<span class="p">})</span>
-
-<span class="n">y</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="mf">1.2</span>
-    <span class="o">+</span> <span class="mf">1.8</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
-    <span class="o">-</span> <span class="mf">0.7</span> <span class="o">*</span> <span class="p">(</span><span class="n">X</span><span class="p">[</span><span class="s2">"x2"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
-    <span class="o">+</span> <span class="mf">1.1</span> <span class="o">*</span> <span class="n">X</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">*</span> <span class="n">X</span><span class="p">[</span><span class="s2">"x2"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-    <span class="o">+</span> <span class="mf">0.4</span> <span class="o">*</span> <span class="n">X</span><span class="p">[</span><span class="s2">"x3"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-    <span class="o">+</span> <span class="n">X</span><span class="p">[</span><span class="s2">"segment"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">map</span><span class="p">({</span><span class="s2">"A"</span><span class="p">:</span> <span class="mf">0.6</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">:</span> <span class="o">-</span><span class="mf">0.2</span><span class="p">,</span> <span class="s2">"C"</span><span class="p">:</span> <span class="o">-</span><span class="mf">0.4</span><span class="p">})</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-    <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-<span class="p">)</span>
-
+<span class="n">data</span> <span class="o">=</span> <span class="n">fetch_california_housing</span><span class="p">(</span><span class="n">as_frame</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">X</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span>
 <span class="n">X_train</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">y_test</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span>
     <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">test_size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
 <span class="p">)</span>
 
-<span class="n">gbr</span> <span class="o">=</span> <span class="n">HistGradientBoostingRegressor</span><span class="p">(</span>
-    <span class="n">max_iter</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="mf">0.08</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
-<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Train shape: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, Test R^2: </span><span class="si">{</span><span class="n">gbr</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">X_test</span><span class="p">,</span><span class="w"> </span><span class="n">y_test</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">bb_model</span> <span class="o">=</span> <span class="n">HistGradientBoostingRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">bb_model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Train shape: </span><span class="si">{</span><span class="n">X_train</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, Test shape: </span><span class="si">{</span><span class="n">X_test</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Train shape: (1600, 4), Test R^2: 0.9876
-</pre></div>
-</div>
-</div>
-</div>
-<section id="fit-a-surrogate-mid-explainer">
-<h2>1. Fit a Surrogate MID Explainer<a class="headerlink" href="#fit-a-surrogate-mid-explainer" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">MIDExplainer</span></code> wraps any fitted scikit-learn estimator (or a Python <code class="docutils literal notranslate"><span class="pre">Callable</span></code>) and decomposes its predictions into orthogonal main effects and 2-way interactions (<code class="docutils literal notranslate"><span class="pre">centering=&quot;orthogonal&quot;</span></code>).</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">explainer</span> <span class="o">=</span> <span class="n">midlearn</span><span class="o">.</span><span class="n">MIDExplainer</span><span class="p">(</span>
-    <span class="n">gbr</span><span class="p">,</span>
-    <span class="n">interactions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="n">explainer</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">max_terms</span><span class="o">=</span><span class="mi">6</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Test Fidelity R2: </span><span class="si">{</span><span class="n">explainer</span><span class="o">.</span><span class="n">fidelity_score</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MIDRegressor(link='identity', terms=10 [main=4, inter=6])
-  Uninterpreted ratio: 0.0016
-  Intercept: 0.434
-  Top terms (RMSE importance):
-    x1: 1.245
-    x1:x2: 1.117
-    x2: 0.7326
-    segment: 0.4389
-    x3: 0.31
-    x2:x3: 0.02882
-Test Fidelity R2: 0.9924
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Train shape: (16512, 8), Test shape: (4128, 8)
 </pre></div>
 </div>
 </div>
 </div>
 </section>
-<section id="term-importance-sensitivity-indices">
-<h2>2. Term Importance &amp; Sensitivity Indices<a class="headerlink" href="#term-importance-sensitivity-indices" title="Link to this heading">#</a></h2>
-<p>Compare global term importance (<code class="docutils literal notranslate"><span class="pre">MIDImportance</span></code>) and HOFD generalized sensitivity indices ($S_J = S^\text{structural}_J + S^\text{correlative}_J$) via <code class="docutils literal notranslate"><span class="pre">MIDSensitivity</span></code>. Notice how <code class="docutils literal notranslate"><span class="pre">x1:x2</span></code> and <code class="docutils literal notranslate"><span class="pre">x2:x3</span></code> stand out at the top.</p>
+<section id="fit-a-surrogate-midexplainer">
+<h2>2. Fit a Surrogate <code class="docutils literal notranslate"><span class="pre">MIDExplainer</span></code><a class="headerlink" href="#fit-a-surrogate-midexplainer" title="Link to this heading">#</a></h2>
+<p>We pass custom <code class="docutils literal notranslate"><span class="pre">NumericEncoder</span></code> instances (<code class="docutils literal notranslate"><span class="pre">k=35</span></code>) for <code class="docutils literal notranslate"><span class="pre">Latitude</span></code> and <code class="docutils literal notranslate"><span class="pre">Longitude</span></code> specifically under <code class="docutils literal notranslate"><span class="pre">encoders={&quot;interactions&quot;:</span> <span class="pre">...}</span></code> so the 2D coastal surface is captured accurately without inflating every other interaction term.</p>
+<p>A mild smoothing penalty (<code class="docutils literal notranslate"><span class="pre">penalty=0.005</span></code>) prevents overfitting in sparse regions and keeps the default block-wise Cholesky solver (<code class="docutils literal notranslate"><span class="pre">method=&quot;cholesky&quot;</span></code>) fast and stable. If your problem is rank-deficient (e.g., perfectly collinear features), try increasing <code class="docutils literal notranslate"><span class="pre">penalty</span></code> or switching to <code class="docutils literal notranslate"><span class="pre">method=&quot;svd&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">method=&quot;qr&quot;</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">importance</span><span class="p">()</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"ukiyoe"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"term"</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">theme</span><span class="o">=</span><span class="s2">"shiki"</span><span class="p">,</span> <span class="n">max_nterms</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+<span class="n">enc_lat</span> <span class="o">=</span> <span class="n">mid</span><span class="o">.</span><span class="n">make_encoder</span><span class="p">(</span><span class="n">X_train</span><span class="p">[</span><span class="s2">"Latitude"</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Latitude"</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
+<span class="n">enc_lon</span> <span class="o">=</span> <span class="n">mid</span><span class="o">.</span><span class="n">make_encoder</span><span class="p">(</span><span class="n">X_train</span><span class="p">[</span><span class="s2">"Longitude"</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Longitude"</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
+
+<span class="n">mid_exp</span> <span class="o">=</span> <span class="n">mid</span><span class="o">.</span><span class="n">MIDExplainer</span><span class="p">(</span>
+    <span class="n">bb_model</span><span class="p">,</span>
+    <span class="n">interactions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">encoders</span><span class="o">=</span><span class="p">{</span><span class="s2">"interactions"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"Latitude"</span><span class="p">:</span> <span class="n">enc_lat</span><span class="p">,</span> <span class="s2">"Longitude"</span><span class="p">:</span> <span class="n">enc_lon</span><span class="p">}},</span>
+    <span class="n">params_main</span><span class="o">=</span><span class="mi">75</span><span class="p">,</span>
+    <span class="n">penalty</span><span class="o">=</span><span class="mf">0.005</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">mid_exp</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
+<span class="n">elapsed</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SurvMIDExplainer fit time: </span><span class="si">{</span><span class="n">elapsed</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">mid_exp</span><span class="o">.</span><span class="n">summary</span><span class="p">())</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/7dd44b1a5dcff96d787feadff5f6673da7a1dceada9e17d80cfc303c1944213f.png" src="_images/7dd44b1a5dcff96d787feadff5f6673da7a1dceada9e17d80cfc303c1944213f.png" />
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>SurvMIDExplainer fit time: 10.85 s
+MIDRegressor(link='identity', terms=36 [main=8, inter=28])
+  Uninterpreted variation ratio: 0.0113
+  Intercept: 2.072
+  Top terms (RMSE importance):
+    Latitude: 0.8808
+    Longitude: 0.7591
+    MedInc: 0.4174
+    AveOccup: 0.1926
+    Latitude:Longitude: 0.1191
+    AveRooms: 0.103
+    AveOccup:Latitude: 0.0851
+    AveOccup:Longitude: 0.07848
+    MedInc:Longitude: 0.06288
+    MedInc:AveOccup: 0.06198
+</pre></div>
+</div>
 </div>
 </div>
 </section>
 <section id="main-effects-2d-heatmap-3d-surface-persp">
 <h2>3. Main Effects, 2D Heatmap &amp; 3D Surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>)<a class="headerlink" href="#main-effects-2d-heatmap-3d-surface-persp" title="Link to this heading">#</a></h2>
-<p>Visualize 1D component functions and the dominant 2-way interaction <code class="docutils literal notranslate"><span class="pre">x1:x2</span></code> in both a 2D heatmap and a 3D perspective surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>).</p>
+<p>The individual <code class="docutils literal notranslate"><span class="pre">Latitude</span></code> and <code class="docutils literal notranslate"><span class="pre">Longitude</span></code> main effects show steep opposing slopes because California’s population and coastline run diagonally from northwest to southeast. Plotting the two-way interaction <code class="docutils literal notranslate"><span class="pre">Latitude*Longitude</span></code> alongside them reveals the coastal price premium.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">explainer</span><span class="o">.</span><span class="n">plot</span><span class="p">([</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">,</span> <span class="s2">"segment"</span><span class="p">])</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Main effects</span>
+<span class="n">mid_exp</span><span class="o">.</span><span class="n">plot</span><span class="p">([</span><span class="s2">"Latitude"</span><span class="p">,</span> <span class="s2">"Longitude"</span><span class="p">,</span> <span class="s2">"MedInc"</span><span class="p">])</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="_images/541003b4ba48abb0d56fd888f679dd70c4d76e9ef587bef54d4942fae22ddb46.png" src="_images/541003b4ba48abb0d56fd888f679dd70c4d76e9ef587bef54d4942fae22ddb46.png" />
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 2D heatmap + 3D surface for Latitude * Longitude</span>
+<span class="n">fig</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
 
-<span class="n">fig</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">))</span>
-<span class="n">ax1</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"x1:x2"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax1</span><span class="p">)</span>
+<span class="n">ax1</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">mid_exp</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"Latitude*Longitude"</span><span class="p">,</span> <span class="n">style</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">X_train</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax1</span><span class="p">)</span>
+<span class="n">ax1</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Interaction: Latitude * Longitude (2D)"</span><span class="p">)</span>
 
-<span class="n">ax2</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s2">"x1*x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"kasane"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax2</span><span class="p">)</span>
-
-<span class="n">ax3</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"3d"</span><span class="p">)</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">persp</span><span class="p">(</span><span class="s2">"x1*x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"kasane"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax3</span><span class="p">)</span>
+<span class="n">ax2</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"3d"</span><span class="p">)</span>
+<span class="n">mid_exp</span><span class="o">.</span><span class="n">persp</span><span class="p">(</span><span class="s2">"Latitude*Longitude"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax2</span><span class="p">)</span>
+<span class="n">ax2</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Interaction: Latitude * Longitude (3D)"</span><span class="p">)</span>
 
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
@@ -585,44 +585,64 @@ Test Fidelity R2: 0.9924
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/09159f1867208bc23f9661316bc054b38b908b3d4fe55630a090601b3e70865c.png" src="_images/09159f1867208bc23f9661316bc054b38b908b3d4fe55630a090601b3e70865c.png" />
-<img alt="_images/5c42e898038b65ec81271f170742005e445b2a8decf863f1bd495a9fa7d72a51.png" src="_images/5c42e898038b65ec81271f170742005e445b2a8decf863f1bd495a9fa7d72a51.png" />
+<img alt="_images/5fafc39b9efd1e559f7830fe00b8293595e4c03f1ce51f589eacf5c31898e4a2.png" src="_images/5fafc39b9efd1e559f7830fe00b8293595e4c03f1ce51f589eacf5c31898e4a2.png" />
 </div>
 </div>
 </section>
-<section id="local-breakdowns-conditional-expectations-midlist">
-<h2>4. Local Breakdowns, Conditional Expectations &amp; <code class="docutils literal notranslate"><span class="pre">MIDList</span></code><a class="headerlink" href="#local-breakdowns-conditional-expectations-midlist" title="Link to this heading">#</a></h2>
-<p>Pass <code class="docutils literal notranslate"><span class="pre">rows=[0,</span> <span class="pre">1]</span></code> to <code class="docutils literal notranslate"><span class="pre">breakdown()</span></code> to obtain a <code class="docutils literal notranslate"><span class="pre">MIDList</span></code> for side-by-side comparison, inspect ICE curves via <code class="docutils literal notranslate"><span class="pre">conditional()</span></code>, or compare multiple models in a <code class="docutils literal notranslate"><span class="pre">MIDList</span></code>.</p>
+<section id="importance-vs-sensitivity-detecting-cancellation">
+<h2>4. Importance vs. Sensitivity (Detecting Cancellation)<a class="headerlink" href="#importance-vs-sensitivity-detecting-cancellation" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">importance()</span></code> measures the mean absolute variation of each term on its own, whereas <code class="docutils literal notranslate"><span class="pre">sensitivity()</span></code> computes generalized sensitivity indices, which account for the correlation structure of the term contributions. Comparing the two highlights how correlated terms (<code class="docutils literal notranslate"><span class="pre">Latitude</span></code>, <code class="docutils literal notranslate"><span class="pre">Longitude</span></code>, and <code class="docutils literal notranslate"><span class="pre">Latitude:Longitude</span></code>) partially cancel each other out.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">breakdown</span><span class="p">(</span><span class="n">X_test</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">legend</span><span class="o">=</span><span class="s2">"bottomleft"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">conditional</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">X_test</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">imp</span> <span class="o">=</span> <span class="n">mid_exp</span><span class="o">.</span><span class="n">importance</span><span class="p">()</span>
+<span class="n">sen</span> <span class="o">=</span> <span class="n">mid_exp</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">()</span>
 
-<span class="n">explainer_line</span> <span class="o">=</span> <span class="n">midlearn</span><span class="o">.</span><span class="n">MIDExplainer</span><span class="p">(</span><span class="n">gbr</span><span class="p">,</span> <span class="n">params_main</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
-<span class="n">models</span> <span class="o">=</span> <span class="n">midlearn</span><span class="o">.</span><span class="n">MIDList</span><span class="p">({</span>
-    <span class="s2">"Full"</span><span class="p">:</span> <span class="n">explainer</span><span class="p">,</span>
-    <span class="s2">"Linear"</span><span class="p">:</span> <span class="n">explainer_line</span><span class="p">,</span>
-<span class="p">})</span>
-<span class="n">models</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">terms</span><span class="o">=</span><span class="s2">"x1"</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
-
+<span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax1</span><span class="p">,</span> <span class="n">ax2</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
+<span class="n">imp</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">max_nterms</span><span class="o">=</span><span class="mi">15</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s1">'ukiyoe'</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax1</span><span class="p">)</span>
+<span class="n">ax1</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Term Importance"</span><span class="p">)</span>
+<span class="n">sen</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">max_nterms</span><span class="o">=</span><span class="mi">15</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s1">'shiki'</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax2</span><span class="p">)</span>
+<span class="n">ax2</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Generalized Sensitivity"</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/1f3b06126b833db26f6def793549e636f456df7556839fbbacb47a00d1fc489c.png" src="_images/1f3b06126b833db26f6def793549e636f456df7556839fbbacb47a00d1fc489c.png" />
+<img alt="_images/56602981112bf92c764dd0d0be6e85662a2b9a54a6ed8ce300b7c24744e025d1.png" src="_images/56602981112bf92c764dd0d0be6e85662a2b9a54a6ed8ce300b7c24744e025d1.png" />
+</div>
+</div>
+</section>
+<section id="prediction-breakdown-conditional-expectations">
+<h2>5. Prediction Breakdown &amp; Conditional Expectations<a class="headerlink" href="#prediction-breakdown-conditional-expectations" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">breakdown()</span></code> inspects how the intercept, main effects, and pairwise interactions add up to the surrogate prediction for a single observation in <code class="docutils literal notranslate"><span class="pre">X_test</span></code>, while <code class="docutils literal notranslate"><span class="pre">conditional()</span></code> shows how the surrogate prediction changes with a specified variable.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">brk</span> <span class="o">=</span> <span class="n">mid_exp</span><span class="o">.</span><span class="n">breakdown</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">X_test</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">con</span> <span class="o">=</span> <span class="n">mid_exp</span><span class="o">.</span><span class="n">conditional</span><span class="p">(</span><span class="n">variable</span><span class="o">=</span><span class="s1">'Latitude'</span><span class="p">)</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax1</span><span class="p">,</span> <span class="n">ax2</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
+<span class="n">brk</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">max_nterms</span><span class="o">=</span><span class="mi">15</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax1</span><span class="p">)</span>
+<span class="n">ax1</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Prediction Breakdown"</span><span class="p">)</span>
+<span class="n">con</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">style</span><span class="o">=</span><span class="s1">'centered'</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax2</span><span class="p">)</span>
+<span class="n">ax2</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Conditional Expectations"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="_images/f2b146a6e77826c7b4382036dd0aa4ac1ad177434ce3d623a78162d833794fa1.png" src="_images/f2b146a6e77826c7b4382036dd0aa4ac1ad177434ce3d623a78162d833794fa1.png" />
 </div>
 </div>
 </section>
 <section id="optional-plotnine-shap-integrations">
-<h2>5. Optional <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">shap</span></code> Integrations<a class="headerlink" href="#optional-plotnine-shap-integrations" title="Link to this heading">#</a></h2>
+<h2>6. Optional <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">shap</span></code> Integrations<a class="headerlink" href="#optional-plotnine-shap-integrations" title="Link to this heading">#</a></h2>
 <p>If <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> and <code class="docutils literal notranslate"><span class="pre">shap</span></code> are installed (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;midlearn[all]&quot;</span></code>), you can also use ggplot-style layers and SHAP plots:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">explainer</span><span class="o">.</span><span class="n">plotnine</span><span class="p">(</span><span class="s2">"x1:x2"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"azurerose"</span><span class="p">)</span>
-<span class="n">explainer</span><span class="o">.</span><span class="n">shapley</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">style</span><span class="o">=</span><span class="s2">"beeswarm"</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mid_exp</span><span class="o">.</span><span class="n">plotnine</span><span class="p">(</span><span class="s2">"Latitude:Longitude"</span><span class="p">,</span> <span class="n">theme</span><span class="o">=</span><span class="s2">"azurerose"</span><span class="p">)</span>
+<span class="n">mid_exp</span><span class="o">.</span><span class="n">shapley</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">style</span><span class="o">=</span><span class="s2">"beeswarm"</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>For survival models (<code class="docutils literal notranslate"><span class="pre">scikit-survival</span></code>’s <code class="docutils literal notranslate"><span class="pre">RandomSurvivalForest</span></code>, etc.), see the dedicated <strong>Survival Analysis</strong> guide using <code class="docutils literal notranslate"><span class="pre">SurvMIDExplainer</span></code>.</p>
 </section>
 </section>
 
@@ -673,11 +693,12 @@ Test Fidelity R2: 0.9924
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fit-a-surrogate-mid-explainer">1. Fit a Surrogate MID Explainer</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#term-importance-sensitivity-indices">2. Term Importance &amp; Sensitivity Indices</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#load-data-and-fit-a-black-box-model">1. Load Data and Fit a Black-Box Model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fit-a-surrogate-midexplainer">2. Fit a Surrogate <code class="docutils literal notranslate"><span class="pre">MIDExplainer</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#main-effects-2d-heatmap-3d-surface-persp">3. Main Effects, 2D Heatmap &amp; 3D Surface (<code class="docutils literal notranslate"><span class="pre">persp</span></code>)</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#local-breakdowns-conditional-expectations-midlist">4. Local Breakdowns, Conditional Expectations &amp; <code class="docutils literal notranslate"><span class="pre">MIDList</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-plotnine-shap-integrations">5. Optional <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">shap</span></code> Integrations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#importance-vs-sensitivity-detecting-cancellation">4. Importance vs. Sensitivity (Detecting Cancellation)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#prediction-breakdown-conditional-expectations">5. Prediction Breakdown &amp; Conditional Expectations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-plotnine-shap-integrations">6. Optional <code class="docutils literal notranslate"><span class="pre">plotnine</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">shap</span></code> Integrations</a></li>
 </ul>
   </nav></div>
 
